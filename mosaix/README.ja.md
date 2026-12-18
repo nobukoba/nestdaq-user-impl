@@ -4,6 +4,24 @@ Language: [English](README.md) | [日本語](README.ja.md)
 
 MosaixReplayer × 6 → TimeFrameBuilder × 1 → MXTFB × 1 → EICrecon (MXTF / ETZ1 v3)
 
+## 12月17日 19時32分54秒の実TRIGGER版（9,500区間）
+
+リポジトリ直下で実行します。MacとLinuxで共通です。Python 3.9以上とcurlで[6面ZIP](https://drive.google.com/file/d/15JnWWmA3J06Y-7s6tap1elknSV0ZYf6B/view)を取得し、SHA-256検査後、新規ディレクトリに6本を無改変で展開します。
+
+```bash
+python3 mosaix/run9500.py ../raw-9500
+```
+
+各面9,502個のTRIGGERを検査。42335は開始境界、42336～51835が解析する終端ID、51836は確認用。1区間は12窓（600 µs）。下記の10窓デモは別の試験です。このRAWに --transport を使わないでください。
+
+非圧縮のNestDAQ v1 FileSinkファイルがある場合は、先頭と末尾を含む9,502 TFを検査し、各面の元バイト列を照合した後、499,817ヒットを集計します。熊岡さんのリポジトリの2a58000を隣に展開し、Python環境にpyzmqとflatbuffersを導入して実行します。
+
+```bash
+PYTHONPATH=../EICTelescopeOnlineAlignment python3 mosaix/run9500.py ../raw-9500 --sink ../mosaix.dat
+```
+
+範囲外の空DATAは6区間12件。範囲外にヒットがあれば停止します。--endpoint は12窓対応のMXTF受信側だけに指定してください。送信連番は終端IDから42336を引いた値です。
+
 ## Macで最短の起動方法
 
 Git、Python 3.9以上、curl、Docker Desktop、XQuartzが必要です。Docker DesktopとXQuartzを起動し、新しい作業ディレクトリで次をまとめて実行します。Linuxでは[Apptainerの一括起動](#linux-demo)に進んでください。
@@ -266,3 +284,16 @@ Macでは、独立したDockerコンテナで `bash mosaix/test-tfb.sh` を実�
 MXTFBは13パートを検査し、送信連番を0から開始します。形式識別子はMXTF、通信はETZ1 v3 REQ/REPです。既定の `WINDOWS=10` と `ORIGINS=0,0,0,0,0,0` は合成境界試験用です。実機では1 TFの固定ウィンドウ数と各面の同期済み先頭カウンターを指定してください。同期は自動推定しません。欠番、重複、範囲外、ACK異常では処理を停止します。
 
 Macの起動スクリプトでは、`DAQ_PORT` は既定8080、`DAQ_SEVERITY=debug` でTF別ACKを表示します。画面なしの試験だけ `XTERM=0 OPEN_BROWSER=0` が使えます。
+
+## 別の6面RAWを調べる
+
+リポジトリ直下から見て ../raw-run に同一収録の展開済み6ファイルを置きます。plane0_*.mxcr ～ plane5_*.mxcr の後半が共通のもの、または plane0.mxcr ～ plane5.mxcr が対象です。1行目は全レコードを読み取り専用で集計します。2行目は通信試験をする場合だけ実行します。
+
+```bash
+python3 mosaix/read_run.py ../raw-run
+python3 mosaix/read_run.py ../raw-run --transport ../test-frames
+```
+
+TRIGGER件数、IDの不連続数、6面共通ID数（common_ids）を確認します。IDの一致だけでは時計の同期を保証できません。12月18日朝の共有リンクは確認時点で12月16日版と同一で、共通IDは0件でした。
+
+--transport は新規ディレクトリに元ヘッダーと各面のローカル窓0～999（50 µs/窓）のDATAだけをコピーし、合成境界100個（ID 120～219）を追加します。DATAが疎な場合は区間終了を確認できる後続DATAが必要です。ビルド後の手動起動ではMacは `bash mosaix/start-web.sh "$PWD/../test-frames"`、LinuxはApptainerのDAQ起動用バインド直前に `INPUT="$(cd ../test-frames && pwd -P)"` を使います。一括起動とcheck_replay.pyは従来の固定サンプル専用です。合成時刻を使った飛跡の同定はできません。
