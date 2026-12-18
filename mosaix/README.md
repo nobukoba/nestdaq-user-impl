@@ -4,7 +4,7 @@ Language: [English](README.md) | [日本語](README.ja.md)
 
 MosaixSTFB × 6 → TimeFrameBuilder × 1 → MXTFB × 1 → EICrecon (MXTF / ETZ1 v3)
 
-Choose Docker or Apptainer. Run this setup in the same shell first. Set INPUT to the directory containing `plane0.mxcr` through `plane5.mxcr`.
+Use Docker Desktop on macOS and Apptainer on Linux. Run the common setup below and set INPUT to the directory containing `plane0.mxcr` through `plane5.mxcr`.
 
 ```bash
 git clone --branch feature/mosaix-mxtf-kek-pf-ar-202612 --single-branch \
@@ -22,7 +22,7 @@ export EIC_IMAGE=eicweb/eic_xl@sha256:adfad8d3ad800b2ee3f14a6f62f3294d136ef110e0
 
 **Receiver prerequisite**　The EIC image alone cannot receive MXTF. The receiver examples require separately built MXTF-compatible `TelescopeStreaming.so` and `MosaixParentAudit.so` plugins from the same EIC image. Neither these plugins nor RAW data are bundled. The older ETFB-only receiver is incompatible. If using your own MXTF receiver, skip the example receiver commands and start it before RUN.
 
-**Choose one environment.** Use A on Mac, B or C on Linux. A and B share the Docker receiver example. Defaults assume synthetic boundaries with 10 windows per TF.
+**Follow A on macOS or B on Linux.** Defaults assume synthetic boundaries with 10 windows per TF.
 
 ## A · Mac (macOS) + Docker Desktop
 
@@ -41,28 +41,9 @@ DAQ_NAME=mosaix-daq DAQ_PORT=8080 bash mosaix/start-web.sh "$INPUT"
 docker exec mosaix-daq valkey-cli keys '*:fair-mq-state'
 ```
 
-Continue to the Docker receiver example. Skip section B.
+Nine xterms and the [Web Controller](http://127.0.0.1:8080/) open on the Mac.
 
-## B · Linux x86_64 + Docker Engine
-
-Use a Linux host with Docker Engine. On Ubuntu/Debian install display utilities if needed with `sudo apt-get install curl xterm x11-utils xdg-utils`.
-```bash
-uname -m
-docker info >/dev/null
-command -v xterm xdpyinfo curl xdg-open
-xdpyinfo >/dev/null
-docker pull --platform linux/amd64 "$SPADI_IMAGE"
-docker pull --platform linux/amd64 "$EIC_IMAGE"
-bash mosaix/build-spadi.sh
-DAQ_NAME=mosaix-daq DAQ_PORT=8080 bash mosaix/start-web.sh "$INPUT"
-docker exec mosaix-daq valkey-cli keys '*:fair-mq-state'
-```
-
-For headless Linux skip the X checks and replace the launch line with `XTERM=0 OPEN_BROWSER=0 bash mosaix/start-web.sh "$INPUT"`. For remote access run `ssh -N -L 18080:127.0.0.1:8080 user@daq-host` on the Mac and open [the forwarded controller](http://127.0.0.1:18080/).
-
-With a desktop on either OS, nine xterms and the [Web Controller](http://127.0.0.1:8080/) open automatically.
-
-## Docker receiver example
+### Docker receiver example on macOS
 
 ```bash
 export PLUGINS=/absolute/path/to/build/tf
@@ -84,9 +65,9 @@ Wait for Receiver ready, then use [Run control](#run-control). After STOP and re
 bash mosaix/start-web.sh --down
 ```
 
-## C · Linux x86_64 + Apptainer
+## B · Linux x86_64 + Apptainer
 
-Use Apptainer on Linux and Docker on macOS. The launch script reached Idle with eight devices in the SPADI Docker image. Execution as SIF remains untested. Reserve host ports 6379, 5901, 5902, 8080 and 5569. Stop the Docker setup before starting these commands.
+Use Apptainer on Linux. Execution as SIF remains untested. Reserve host ports 6379, 5901, 5902, 8080 and 5569.
 
 ```bash
 apptainer version
@@ -149,7 +130,7 @@ wait "$DAQ_PID" || true
 
 Connect all six senders before INIT TASK. Every layer must supply exactly one STF per ID in the same order and within the timeout. The launchers disable the TDC-specific delimiter check with `--enable-check-hbf false`. MXTFB checks the closing MXCR TRIGGER instead.
 
-Run `bash mosaix/test-tfb.sh` from the checkout root. This standalone Docker test uses synthetic STFs and requires no receiver. Python 3 and pip on the host fetch a container-specific pyzmq wheel on first use.
+On macOS, run `bash mosaix/test-tfb.sh` from the checkout root. This standalone Docker test uses synthetic STFs and requires no receiver. Python 3 and pip on the host fetch a container-specific pyzmq wheel on first use.
 
 | Input | Observed stock TFB behavior |
 |---|---|
@@ -171,7 +152,7 @@ Each layer closes its STF with the original TRIGGER. The little-endian 32-bit va
 
 MXTFB checks the 13 parts, starts sequence at zero per RUN and uses ETZ1 v3 REQ/REP with file identifier MXTF. The launcher defaults `WINDOWS=10` and `ORIGINS=0,0,0,0,0,0` describe synthetic boundaries. Supply the actual fixed width and six synchronized origins for hardware. No automatic synchronization is performed. Invalid IDs, duplicate or out-of-range records and ACK failures abort processing.
 
-Set `DAQ_PORT` to change port 8080 or `DAQ_SEVERITY=debug` for per-TF ACK logs. Headless tests can use `XTERM=0 OPEN_BROWSER=0`.
+For the macOS launcher, set `DAQ_PORT` to change port 8080 or `DAQ_SEVERITY=debug` for per-TF ACK logs. Headless tests can use `XTERM=0 OPEN_BROWSER=0`.
 
 ## Python reference processor
 
