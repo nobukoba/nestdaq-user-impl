@@ -1,5 +1,37 @@
 # nestdaq-user-impl
 
+## KEK PF-AR 2026-12 · MOSAIX replay
+
+Language: [English](mosaix/README.md) | [日本語](mosaix/README.ja.md)
+
+**Mac · Docker Desktop + XQuartz** — Start both applications first. Git, Python 3.9+ and curl are required. Run in a fresh directory.
+
+MacではDocker DesktopとXQuartzを起動し、Git・Python 3.9以上・curlが使える端末で次を実行してください。
+
+```bash
+git clone --branch feature/mosaix-mxtf-kek-pf-ar-202612 --single-branch \
+  https://github.com/nobukoba/nestdaq-user-impl.git nestdaq-kek-pf-ar-202612
+cd nestdaq-kek-pf-ar-202612
+bash mosaix/demo-mac.sh
+```
+
+The demo downloads six RAW files from [Google Drive](https://drive.google.com/file/d/1PH86zMENqidgD52rRgSfTCasSMS-81Sc/view) and replays real hits with synthetic triggers. Wait for READY, then use the [demo Web Controller](http://127.0.0.1:18080/).
+
+Google Driveから6面のRAWを取得し、実ヒットに合成TRIGGERを加えて再生します。端末にREADYが出たら[デモ用Web Controller](http://127.0.0.1:18080/)を開きます。
+
+1. **INIT DEVICE** → D-R × 8 → **INIT TASK** → Rdy × 8 → **RUN**
+2. `100 TF received` → **STOP** → `PASS: 100 TF, 4616 hits, EOS 100`
+3. Rdy × 8 → **RESET TASK** → D-R × 8 → **RESET DEVICE** → Idle × 8 → **END PROCESS**
+
+```bash
+bash mosaix/demo-mac.sh --down
+```
+
+**Linux · Apptainer** — [Manual setup](mosaix/README.md#manual) | [手動セットアップ](mosaix/README.ja.md#manual) · SIF execution unverified / SIF実行未検証
+
+---
+
+## General NestDAQ installation
 
 User implementation for	nestdaq	framework.
 Process	including so called Sampler, Sink, Filter etc are prepared.
