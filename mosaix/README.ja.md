@@ -4,7 +4,40 @@ Language: [English](README.md) | [日本語](README.ja.md)
 
 MosaixReplayer × 6 → TimeFrameBuilder × 1 → MXTFB × 1 → EICrecon (MXTF / ETZ1 v3)
 
-## 最初の試験（MacとLinux共通）
+## Macで最短の起動方法
+
+Git、Python 3.9以上、curl、Docker Desktop、XQuartzが必要です。Docker DesktopとXQuartzを起動し、新しい作業ディレクトリで次をまとめて実行します。Linuxでは下の[手動セットアップ](#manual)に進んでください。
+
+[Google Driveの6面RAW](https://drive.google.com/file/d/1PH86zMENqidgD52rRgSfTCasSMS-81Sc/view) を取得し、SHA-256検査、再生用コピーの作成、ビルド、9枚のxtermとEICreconの起動まで自動で行います。**6面の実ヒットと合成TRIGGERを使った通信試験**です。原本は変更しません。
+
+```bash
+git clone --branch feature/mosaix-mxtf-kek-pf-ar-202612 --single-branch \
+  https://github.com/nobukoba/nestdaq-user-impl.git nestdaq-kek-pf-ar-202612
+cd nestdaq-kek-pf-ar-202612
+bash mosaix/demo-mac.sh
+```
+
+既にこの実験ブランチを取得済みの場合は、リポジトリ直下で次の2行を実行します。
+
+```bash
+git pull --ff-only
+bash mosaix/demo-mac.sh --rebuild
+```
+
+1. 初回はビルドを待ちます。端末にREADYが出たら [デモ用Web Controller](http://127.0.0.1:18080/) を開きます。デモは `mosaix-demo-daq` と `mosaix-demo-eic` を使い、通常の8080番とは別に動きます。
+2. **INIT DEVICE** → D-R合計8 → **INIT TASK** → Rdy合計8 → **RUN**。端末に `100 TF received` が出たら **STOP**。
+3. 端末で `PASS: 100 TF, 4616 hits, EOS 100` を確認します。各面は順に526、96、626、153、237、2,978ヒットです。受信結果は端末のOutput欄に表示されたディレクトリに残ります。
+4. Rdy合計8 → **RESET TASK** → D-R合計8 → **RESET DEVICE** → Idle合計8 → **END PROCESS**。最後に下のコマンドでデモを終了します。次回は同じ起動行で再実行でき、ソース更新後の再ビルドには `bash mosaix/demo-mac.sh --rebuild` を使います。
+
+```bash
+bash mosaix/demo-mac.sh --down
+```
+
+デモだけならここで完了です。以下は個別に起動する場合の手順です。
+
+<a id="manual"></a>
+
+## 手動セットアップ（MacとLinux共通）
 
 Git、Python 3.9以上、curlが必要です。MacはDocker DesktopとXQuartzを起動してください。LinuxはApptainerを使用します。新しい作業ディレクトリで下のブロックを実行します。すでに同じブランチを取得済みなら、リポジトリ直下で `git pull --ff-only` を実行してから、下の `python3` の行以降を実行してください。
 
@@ -24,23 +57,6 @@ Googleの確認画面などで取得できない場合は、上のリンクか�
 
 ```bash
 python3 mosaix/prepare_raw.py ../mosaix-raw-20261216 --archive "$HOME/Downloads/MOSAIX_6planes_sample_20261216.tar.gz"
-```
-
-## Macで最短の起動方法
-
-共通手順の続きとして下の1行を実行します。Linuxの場合はBに進んでください。Macの詳細手順Aと同時には実行しません。
-
-```bash
-bash mosaix/demo-mac.sh
-```
-
-1. 初回はビルドを待ちます。端末にREADYが出たら [デモ用Web Controller](http://127.0.0.1:18080/) を開きます。デモは `mosaix-demo-daq` と `mosaix-demo-eic` を使い、通常の8080番とは別に動きます。
-2. **INIT DEVICE** → D-R合計8 → **INIT TASK** → Rdy合計8 → **RUN**。端末に `100 TF received` が出たら **STOP**。
-3. 端末で `PASS: 100 TF, 4616 hits, EOS 100` を確認します。各面は順に526、96、626、153、237、2,978ヒットです。受信結果は端末のOutput欄に表示されたディレクトリに残ります。
-4. Rdy合計8 → **RESET TASK** → D-R合計8 → **RESET DEVICE** → Idle合計8 → **END PROCESS**。最後に下のコマンドでデモを終了します。次回は同じ起動行で再実行でき、ソース更新後の再ビルドには `bash mosaix/demo-mac.sh --rebuild` を使います。
-
-```bash
-bash mosaix/demo-mac.sh --down
 ```
 
 ## 詳細手順で使うイメージ
