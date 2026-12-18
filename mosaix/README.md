@@ -145,6 +145,21 @@ wait "$DAQ_PID" || true
 
 [Apptainer pull](https://apptainer.org/docs/user/latest/cli/apptainer_pull.html) · [Apptainer exec](https://apptainer.org/docs/user/latest/cli/apptainer_exec.html)
 
+## When the stock TimeFrameBuilder works
+
+Connect all six senders before INIT TASK. Every layer must supply exactly one STF per ID in the same order and within the timeout. The launchers disable the TDC-specific delimiter check with `--enable-check-hbf false`. MXTFB checks the closing MXCR TRIGGER instead.
+
+Run `bash mosaix/test-tfb.sh` from the checkout root. This standalone Docker test uses synthetic STFs and requires no receiver. Python 3 and pip on the host fetch a container-specific pyzmq wheel on first use.
+
+| Input | Observed stock TFB behavior |
+|---|---|
+| Different layer arrival order | Waits for six STFs, then emits a 13-part TF |
+| FemIDs 0,1,2,3,4,4 | Marks six STFs complete. MXTFB rejects duplicate IDs |
+| 123 completes before the last STF of 122 | Emits 123 then 122. MXTFB stops on a sequence error |
+| Missing layer for 124 | Drops 124 after timeout and emits 125 |
+
+The test uses 500 ms instead of the normal 10 seconds. Completion is based on the number of connected senders. Missing final TFs cannot be detected by a subsequent sequence check. Compare each sender's STF count with the MXTFB EOS count. Missing TFs are never synthesized.
+
 ## Run control
 
 1. Select all services and instances. Check Idle counts for MosaixSTFB (6), TFB (1) and MXTFB (1). Set RUN #.
