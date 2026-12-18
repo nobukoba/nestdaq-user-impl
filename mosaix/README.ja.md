@@ -145,6 +145,21 @@ wait "$DAQ_PID" || true
 
 [Apptainer pull](https://apptainer.org/docs/user/latest/cli/apptainer_pull.html) · [Apptainer exec](https://apptainer.org/docs/user/latest/cli/apptainer_exec.html)
 
+## 標準TimeFrameBuilderの適用条件
+
+標準TFBのまま使える条件は、INIT TASK時に6台が接続済みで、各面が各IDにつき1本のSTFを同じID順に出し、タイムアウトまでに6本すべてが到着することです。MOSAIXでは標準TDC用の区切り検査を `--enable-check-hbf false` で無効化し、MXTFBが末尾のTRIGGERを照合します。
+
+独立したDockerコンテナで `bash mosaix/test-tfb.sh` を実行すると、合成STFで次の動作を再現できます。初回はホストのPython 3とpipでコンテナ用のpyzmqを取得します。テストは標準TFBのみを対象とし、EICreconは不要です。
+
+| 入力 | 標準TFBで観測した出力 |
+|---|---|
+| 面の到着順が異なる | 6本目まで待って13パートのTFを出力 |
+| FemIDが0,1,2,3,4,4 | 6本のためcomplete扱い。MXTFBでは重複を拒否 |
+| 122の最後の1本より先に123が完成 | 123 → 122の順で出力。MXTFBは連番異常で停止 |
+| 124の1面が欠落 | タイムアウト後に破棄。次の125は出力 |
+
+テストのタイムアウトは500 ms、通常の起動時は10秒です。標準TFBは接続本数に基づいて判定します。欠落した最終TFは次のIDが来ないので、連番検査だけでは検出できません。各面のSTF数とMXTFBのEOS件数を照合してください。不完全TFを自動補完する機能はありません。
+
 ## 操作
 
 1. Control Targets を all / all にし、State Summaryで MosaixSTFB 6、TFB 1、MXTFB 1 がIdleであることを確認します。RUN #を設定します。
