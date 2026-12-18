@@ -4,7 +4,40 @@ Language: [English](README.md) | [日本語](README.ja.md)
 
 MosaixReplayer × 6 → TimeFrameBuilder × 1 → MXTFB × 1 → EICrecon (MXTF / ETZ1 v3)
 
-## First test on macOS or Linux
+## Mac quick start
+
+Install Git, Python 3.9+, curl, Docker Desktop and XQuartz. Start Docker Desktop and XQuartz, then paste this block into a terminal in a fresh directory. On Linux, skip to [manual setup](#manual).
+
+The demo downloads the [six-plane RAW sample from Google Drive](https://drive.google.com/file/d/1PH86zMENqidgD52rRgSfTCasSMS-81Sc/view), verifies SHA-256, makes replay copies, builds the software and starts nine xterms and EICrecon. **This transport test uses real hits and synthetic triggers.** Original files stay intact.
+
+```bash
+git clone --branch feature/mosaix-mxtf-kek-pf-ar-202612 --single-branch \
+  https://github.com/nobukoba/nestdaq-user-impl.git nestdaq-kek-pf-ar-202612
+cd nestdaq-kek-pf-ar-202612
+bash mosaix/demo-mac.sh
+```
+
+For an existing checkout of this experiment branch, run these two lines from the repository root instead.
+
+```bash
+git pull --ff-only
+bash mosaix/demo-mac.sh --rebuild
+```
+
+1. Wait for the initial build and READY in the terminal. Open the [demo Web Controller](http://127.0.0.1:18080/). The containers are `mosaix-demo-daq` and `mosaix-demo-eic`, separate from the normal session on port 8080.
+2. **INIT DEVICE** → 8 D-R → **INIT TASK** → 8 Rdy → **RUN**. Click **STOP** when the terminal reports `100 TF received`.
+3. Expect `PASS: 100 TF, 4616 hits, EOS 100` and hit counts 526, 96, 626, 153, 237 and 2,978. Results remain in the directory printed as Output.
+4. Wait for 8 Rdy → **RESET TASK** → 8 D-R → **RESET DEVICE** → 8 Idle → **END PROCESS**. Shut down with the command below. Repeat the launch command for another run or use `bash mosaix/demo-mac.sh --rebuild` after source changes.
+
+```bash
+bash mosaix/demo-mac.sh --down
+```
+
+The demo ends here. Continue only if you want to launch the components separately.
+
+<a id="manual"></a>
+
+## Manual setup for macOS and Linux
 
 Install Git, Python 3.9+ and curl. On Mac start Docker Desktop and XQuartz. Use Apptainer on Linux. Run the following block in a fresh directory. For an existing checkout of this branch, run `git pull --ff-only` at the repository root and start at the python3 line.
 
@@ -24,23 +57,6 @@ If Google returns an interstitial, download the archive in your browser and use 
 
 ```bash
 python3 mosaix/prepare_raw.py ../mosaix-raw-20261216 --archive "$HOME/Downloads/MOSAIX_6planes_sample_20261216.tar.gz"
-```
-
-## Mac quick start
-
-After the common setup, run this one line. On Linux go to B. This replaces the manual steps in A.
-
-```bash
-bash mosaix/demo-mac.sh
-```
-
-1. Wait for the initial build and READY in the terminal. Open the [demo Web Controller](http://127.0.0.1:18080/). The containers are `mosaix-demo-daq` and `mosaix-demo-eic`, separate from the normal session on port 8080.
-2. **INIT DEVICE** → 8 D-R → **INIT TASK** → 8 Rdy → **RUN**. Click **STOP** when the terminal reports `100 TF received`.
-3. Expect `PASS: 100 TF, 4616 hits, EOS 100` and hit counts 526, 96, 626, 153, 237 and 2,978. Results remain in the directory printed as Output.
-4. Wait for 8 Rdy → **RESET TASK** → 8 D-R → **RESET DEVICE** → 8 Idle → **END PROCESS**. Shut down with the command below. Repeat the launch command for another run or use `bash mosaix/demo-mac.sh --rebuild` after source changes.
-
-```bash
-bash mosaix/demo-mac.sh --down
 ```
 
 ## Images for manual operation
