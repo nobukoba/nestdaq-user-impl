@@ -51,14 +51,14 @@ launch MXTFB-0 /devices/MXTFB "${common[@]}" --service-name MXTFB --id MXTFB-0 \
 launch TFB-0 TimeFrameBuilder "${common[@]}" --service-name TFB --id TFB-0 --enable-check-hbf false \
   --channel-config name=in,type=pull,method=bind,address=tcp://127.0.0.1:5901 name=out,type=push,method=bind,address=tcp://127.0.0.1:5902
 for i in {0..5}; do
-  launch "MosaixSTFB-$i" /devices/MosaixSTFB "${common[@]}" --service-name MosaixSTFB --id "MosaixSTFB-$i" \
+  launch "MosaixReplayer-$i" /devices/MosaixSTFB "${common[@]}" --service-name MosaixReplayer --id "MosaixReplayer-$i" \
     --fem-id "$i" --mxcr-file "/input/plane$i.mxcr" \
     --channel-config name=out,type=push,method=connect,address=tcp://127.0.0.1:5901
 done
 url="http://127.0.0.1:$port/"
 for i in {1..50}; do if curl -fs "$url" >/dev/null; then break; fi; sleep .2; done
 curl -fsS "$url" >/dev/null
-for id in MXTFB-0 TFB-0 MosaixSTFB-{0..5}; do
+for id in MXTFB-0 TFB-0 MosaixReplayer-{0..5}; do
   docker exec "$name" bash -c 'for i in {1..100}; do grep -q "state : IDLE" "/tmp/$0.log" && exit 0; sleep .1; done; tail -20 "/tmp/$0.log"; exit 1' "$id"
 done
 trap - ERR
