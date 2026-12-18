@@ -6,7 +6,7 @@ MosaixReplayer × 6 → TimeFrameBuilder × 1 → MXTFB × 1 → EICrecon (MXTF 
 
 ## Macで最短の起動方法
 
-Git、Python 3.9以上、curl、Docker Desktop、XQuartzが必要です。Docker DesktopとXQuartzを起動し、新しい作業ディレクトリで次をまとめて実行します。Linuxでは下の[手動セットアップ](#manual)に進んでください。
+Git、Python 3.9以上、curl、Docker Desktop、XQuartzが必要です。Docker DesktopとXQuartzを起動し、新しい作業ディレクトリで次をまとめて実行します。Linuxでは[Apptainerの一括起動](#linux-demo)に進んでください。
 
 [Google Driveの6面RAW](https://drive.google.com/file/d/1PH86zMENqidgD52rRgSfTCasSMS-81Sc/view) を取得し、SHA-256検査、再生用コピーの作成、ビルド、9枚のxtermとEICreconの起動まで自動で行います。**6面の実ヒットと合成TRIGGERを使った通信試験**です。原本は変更しません。
 
@@ -34,6 +34,27 @@ bash mosaix/demo-mac.sh --down
 ```
 
 デモだけならここで完了です。以下は個別に起動する場合の手順です。
+
+<a id="linux-demo"></a>
+
+## Linux x86_64 + Apptainer
+
+Linuxの初回試験は以下のブロックだけで開始できます。Git、Python 3.9以上、curl、Apptainer、ss、setsidが必要です。X11環境ではxtermとxdg-openを用意してください。TCP 6379、5901、5902、5569、18080番を使用します。**Linux実機でのSIF実行は未検証です。**
+
+```bash
+git clone --branch feature/mosaix-mxtf-kek-pf-ar-202612 --single-branch \
+  https://github.com/nobukoba/nestdaq-user-impl.git nestdaq-kek-pf-ar-202612
+cd nestdaq-kek-pf-ar-202612
+bash mosaix/demo-apptainer.sh
+```
+
+取得済みの実験ブランチではリポジトリ直下で `git pull --ff-only` の後に `bash mosaix/demo-apptainer.sh --rebuild` を実行します。Google Driveから取得した6面の実ヒットに合成TRIGGERを付けた試験です。初回は `spadi-devel-full.sif` と `eic_xl.sif` を取得し、DAQとEICreconをビルドします。
+
+1. 端末にREADYが出たら[デモ用Web Controller](http://127.0.0.1:18080/)を開きます。X11なしで遠隔操作する場合は手元の端末で `ssh -N -L 18080:127.0.0.1:18080 user@daq-host` を実行してください。
+2. **INIT DEVICE** → D-R合計8 → **INIT TASK** → Rdy合計8 → **RUN**。端末に `100 TF received` が出たら **STOP**。
+3. `PASS: 100 TF, 4616 hits, EOS 100` を確認します。Rdy合計8 → **RESET TASK** → D-R合計8 → **RESET DEVICE** → Idle合計8 → **END PROCESS**。起動端末でEnterを押すとデモを終了します。ログと受信結果は端末に表示されたLogsとOutputに残ります。
+
+以下の手動手順Bは個別に起動する場合のみ使用します。デモと同時には実行しないでください。
 
 <a id="manual"></a>
 
@@ -133,7 +154,7 @@ python3 -c 'import json,sys; print(sum(len(json.loads(line)[4]) for line in open
 bash mosaix/start-web.sh --down
 ```
 
-## B · Linux x86_64 + Apptainer
+## B · Linux x86_64 + Apptainer · 手動起動
 
 LinuxではApptainerを使用します。SIFでの実行は未検証です。ホストのネットワークを共有するため、6379、5901、5902、8080、5569番を空けてください。
 
