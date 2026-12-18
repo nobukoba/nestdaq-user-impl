@@ -4,6 +4,24 @@ Language: [English](README.md) | [日本語](README.ja.md)
 
 MosaixReplayer × 6 → TimeFrameBuilder × 1 → MXTFB × 1 → EICrecon (MXTF / ETZ1 v3)
 
+## December 17 at 19:32:54 with recorded triggers (9,500 intervals)
+
+Run from the repository root on Mac or Linux. Python 3.9+ and curl fetch the [six-plane ZIP](https://drive.google.com/file/d/15JnWWmA3J06Y-7s6tap1elknSV0ZYf6B/view), verify SHA-256 and write six unmodified streams into a new directory.
+
+```bash
+python3 mosaix/run9500.py ../raw-9500
+```
+
+Expect 9,502 triggers per plane. ID 42335 starts the slice, 42336–51835 close the target intervals, and 51836 is the guard. Each interval contains 12 windows (600 µs). Keep this run separate from the 10-window demo below. Do not apply --transport.
+
+For an existing uncompressed NestDAQ v1 FileSink file containing all 9,502 frames, check the six byte streams and count 499,817 hits. Install pyzmq and flatbuffers and place the 2a58000 EICTelescopeOnlineAlignment checkout next to this repository.
+
+```bash
+PYTHONPATH=../EICTelescopeOnlineAlignment python3 mosaix/run9500.py ../raw-9500 --sink ../mosaix.dat
+```
+
+There are 12 out-of-range empty packets in six intervals. Out-of-range hits stop the replay. Use --endpoint only with a 12-window MXTF receiver. The wire sequence is the closing ID minus 42336.
+
 ## Mac quick start
 
 Install Git, Python 3.9+, curl, Docker Desktop and XQuartz. Start Docker Desktop and XQuartz, then paste this block into a terminal in a fresh directory. On Linux, use the [Apptainer demo](#linux-demo).
@@ -299,3 +317,16 @@ python3 mosaix/mxtf.py --input tcp://127.0.0.1:5902 \
 * The per-TF JSON lines on stdout preserve the original heartbeat ID and hit counts by FemID. The summary goes to stderr. The default input timeout is 30 seconds and ACK timeout is 15 seconds. Failures stop the process without automatic retry. A second PULL on the same PUSH output would split traffic. Use explicit fan-out for simultaneous recording.
 
 The local integration test used spadi-devel-full, synthetic trigger boundaries, 50 microsecond windows and an adapted EICrecon receiver. All 100 TFs and 4086 hits matched the FileSink reference. Real beam synchronization and tracking were outside this test.
+
+## Check another six-plane run
+
+From the repo root, put one extracted run in ../raw-run (plane0_*.mxcr through plane5_*.mxcr with matching suffixes, or plane0.mxcr through plane5.mxcr). The first command reads all records without changing any files. The second is optional.
+
+```bash
+python3 mosaix/read_run.py ../raw-run
+python3 mosaix/read_run.py ../raw-run --transport ../test-frames
+```
+
+Check TRIGGER counts, discontinuities and common_ids before interpreting coincidences. Equal IDs alone do not establish clock alignment. The Dec 18 morning link currently matches the Dec 16 archive (zero common IDs).
+
+Only --transport writes new files. It retains the original header and DATA for local windows 0–999 at 50 µs, drops all other records and inserts 100 synthetic boundaries (IDs 120–219). Sparse runs need a subsequent DATA record to confirm coverage. Use a fresh destination. For the manual steps after building, use `bash mosaix/start-web.sh "$PWD/../test-frames"` on Mac or set `INPUT="$(cd ../test-frames && pwd -P)"` before the Linux Apptainer DAQ bind. The demo scripts and check_replay.py still target the pinned sample. Never use synthetic timing to identify particle tracks.
