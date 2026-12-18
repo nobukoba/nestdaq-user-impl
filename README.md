@@ -27,7 +27,23 @@ Google Driveから6面のRAWを取得し、実ヒットに合成TRIGGERを加え
 bash mosaix/demo-mac.sh --down
 ```
 
-**Linux · Apptainer** — [Manual setup](mosaix/README.md#manual) | [手動セットアップ](mosaix/README.ja.md#manual) · SIF execution unverified / SIF実行未検証
+### Linux x86_64 + Apptainer
+
+[English](mosaix/README.md#linux-demo) | [日本語](mosaix/README.ja.md#linux-demo)
+
+Install Git, Python 3.9+, curl, Apptainer, ss and setsid. SIF execution is unverified.
+Linuxでは下記でRAW取得、SIF取得、ビルド、起動を行います。SIF実行は未検証です。
+
+```bash
+git clone --branch feature/mosaix-mxtf-kek-pf-ar-202612 --single-branch \
+  https://github.com/nobukoba/nestdaq-user-impl.git nestdaq-kek-pf-ar-202612
+cd nestdaq-kek-pf-ar-202612
+bash mosaix/demo-apptainer.sh
+```
+
+1. READY → [Web Controller](http://127.0.0.1:18080/) → **INIT DEVICE** → D-R × 8 → **INIT TASK** → Rdy × 8 → **RUN**
+2. `100 TF received` → **STOP** → `PASS: 100 TF, 4616 hits, EOS 100`
+3. Rdy × 8 → **RESET TASK** → D-R × 8 → **RESET DEVICE** → Idle × 8 → **END PROCESS** → Enter in the launch terminal / 起動端末でEnter
 
 ---
 
