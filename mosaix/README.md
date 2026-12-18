@@ -6,7 +6,7 @@ MosaixReplayer × 6 → TimeFrameBuilder × 1 → MXTFB × 1 → EICrecon (MXTF 
 
 ## Mac quick start
 
-Install Git, Python 3.9+, curl, Docker Desktop and XQuartz. Start Docker Desktop and XQuartz, then paste this block into a terminal in a fresh directory. On Linux, skip to [manual setup](#manual).
+Install Git, Python 3.9+, curl, Docker Desktop and XQuartz. Start Docker Desktop and XQuartz, then paste this block into a terminal in a fresh directory. On Linux, use the [Apptainer demo](#linux-demo).
 
 The demo downloads the [six-plane RAW sample from Google Drive](https://drive.google.com/file/d/1PH86zMENqidgD52rRgSfTCasSMS-81Sc/view), verifies SHA-256, makes replay copies, builds the software and starts nine xterms and EICrecon. **This transport test uses real hits and synthetic triggers.** Original files stay intact.
 
@@ -34,6 +34,27 @@ bash mosaix/demo-mac.sh --down
 ```
 
 The demo ends here. Continue only if you want to launch the components separately.
+
+<a id="linux-demo"></a>
+
+## Linux x86_64 + Apptainer
+
+Start the Linux demo with the block below. Install Git, Python 3.9+, curl, Apptainer, ss and setsid. For X11, install xterm and xdg-open. Reserve TCP ports 6379, 5901, 5902, 5569 and 18080. **Execution with SIF on Linux is unverified.**
+
+```bash
+git clone --branch feature/mosaix-mxtf-kek-pf-ar-202612 --single-branch \
+  https://github.com/nobukoba/nestdaq-user-impl.git nestdaq-kek-pf-ar-202612
+cd nestdaq-kek-pf-ar-202612
+bash mosaix/demo-apptainer.sh
+```
+
+For an existing experiment checkout, run `git pull --ff-only` and then `bash mosaix/demo-apptainer.sh --rebuild` at the repository root. The demo uses real hits from six Google Drive files with synthetic triggers. The first run pulls `spadi-devel-full.sif` and `eic_xl.sif` and builds the DAQ and EICrecon.
+
+1. Wait for READY, then open the [demo Web Controller](http://127.0.0.1:18080/). For a headless remote host, run `ssh -N -L 18080:127.0.0.1:18080 user@daq-host` on your local machine.
+2. **INIT DEVICE** → 8 D-R → **INIT TASK** → 8 Rdy → **RUN**. Click **STOP** after `100 TF received`.
+3. Check for `PASS: 100 TF, 4616 hits, EOS 100`. Wait for 8 Rdy → **RESET TASK** → 8 D-R → **RESET DEVICE** → 8 Idle → **END PROCESS**. Press Enter in the launch terminal to shut down. Logs and results remain in the printed Logs and Output directories.
+
+Use the manual steps in B only for separate component launches. Do not run both methods at once.
 
 <a id="manual"></a>
 
@@ -133,7 +154,7 @@ Shutdown
 bash mosaix/start-web.sh --down
 ```
 
-## B · Linux x86_64 + Apptainer
+## B · Linux x86_64 + Apptainer · Manual launch
 
 Use Apptainer on Linux. Execution as SIF remains untested. Reserve host ports 6379, 5901, 5902, 8080 and 5569.
 
