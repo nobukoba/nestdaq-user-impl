@@ -4,16 +4,46 @@ Language: [English](README.md) | [日本語](README.ja.md)
 
 MosaixReplayer × 6 → TimeFrameBuilder × 1 → MXTFB × 1 → EICrecon (MXTF / ETZ1 v3)
 
-Use Docker Desktop on macOS and Apptainer on Linux. Run the common setup below and set INPUT to the directory containing `plane0.mxcr` through `plane5.mxcr`.
+## First test on macOS or Linux
+
+Install Git, Python 3.9+ and curl. On Mac start Docker Desktop and XQuartz. Use Apptainer on Linux. Run the following block in a fresh directory. For an existing checkout of this branch, run `git pull --ff-only` at the repository root and start at the python3 line.
+
+The script downloads the [six-plane RAW sample from Google Drive](https://drive.google.com/file/d/1PH86zMENqidgD52rRgSfTCasSMS-81Sc/view). The December 18 link points to the same `MOSAIX_6planes_sample_20261216.tar.gz` as the December 16 sample. It checks SHA-256 for the archive and all six files, keeping originals in `../mosaix-raw-20261216/sample_6planes/`. Only FemIDs 1 and 3 have real triggers. Replay copies use each original header and DATA from local windows 0–999 with synthetic triggers every 10 windows. This tests transport and cannot establish physical synchronization or correlations.
 
 ```bash
 git clone --branch feature/mosaix-mxtf-kek-pf-ar-202612 --single-branch \
   https://github.com/nobukoba/nestdaq-user-impl.git nestdaq-kek-pf-ar-202612
 cd nestdaq-kek-pf-ar-202612
-export INPUT=/absolute/path/to/input
+python3 mosaix/prepare_raw.py ../mosaix-raw-20261216
+export INPUT="$PWD/../mosaix-raw-20261216/synthetic-trigger"
 export SPADI_IMAGE=ghcr.io/nobukoba/spadi-containers-first-trial/spadi-devel-full@sha256:12f7380216b2da22f1989149a026692fe2ea71d2c746126caed8cce0503ef51c
 export EIC_IMAGE=eicweb/eic_xl@sha256:adfad8d3ad800b2ee3f14a6f62f3294d136ef110e04ab5644cc70ec301386527
 ```
+
+If Google returns an interstitial, download the archive in your browser and use the command below. Skip it if you already saw six SHA256 OK lines.
+
+```bash
+python3 mosaix/prepare_raw.py ../mosaix-raw-20261216 --archive "$HOME/Downloads/MOSAIX_6planes_sample_20261216.tar.gz"
+```
+
+## Mac quick start
+
+After the common setup, run this one line. On Linux go to B. This replaces the manual steps in A.
+
+```bash
+bash mosaix/demo-mac.sh
+```
+
+1. Wait for the initial build and READY in the terminal. Open the [demo Web Controller](http://127.0.0.1:18080/). The containers are `mosaix-demo-daq` and `mosaix-demo-eic`, separate from the normal session on port 8080.
+2. **INIT DEVICE** → 8 D-R → **INIT TASK** → 8 Rdy → **RUN**. Click **STOP** when the terminal reports `100 TF received`.
+3. Expect `PASS: 100 TF, 4616 hits, EOS 100` and hit counts 526, 96, 626, 153, 237 and 2,978. Results remain in the directory printed as Output.
+4. Wait for 8 Rdy → **RESET TASK** → 8 D-R → **RESET DEVICE** → 8 Idle → **END PROCESS**. Shut down with the command below. Repeat the launch command for another run or use `bash mosaix/demo-mac.sh --rebuild` after source changes.
+
+```bash
+bash mosaix/demo-mac.sh --down
+```
+
+## Images for manual operation
 
 | Role | OCI image (linux/amd64) | Docker container | Apptainer SIF |
 |---|---|---|---|
@@ -32,7 +62,7 @@ This verifies **RawTrackerHit creation**. The adapter uses `mosaix-tf-ack`, 50 �
 
 **Follow A on macOS or B on Linux.** Defaults assume synthetic boundaries with 10 windows per TF.
 
-## A · Mac (macOS) + Docker Desktop
+## A · Mac (macOS) + Docker Desktop · Manual launch
 
 Install Docker Desktop and XQuartz. Log out and back in if DISPLAY is unset after installation. Use linux/amd64 even on Apple Silicon. Wait for Docker Desktop and XQuartz to start before building.
 ```bash
@@ -42,8 +72,7 @@ export PATH="/opt/X11/bin:$PATH"
 docker info >/dev/null
 xdpyinfo >/dev/null
 command -v xterm curl
-docker pull --platform linux/amd64 "$SPADI_IMAGE"
-docker pull --platform linux/amd64 "$EIC_IMAGE"
+bash mosaix/pull-images.sh "$SPADI_IMAGE" "$EIC_IMAGE"
 bash mosaix/build-spadi.sh
 DAQ_NAME=mosaix-daq DAQ_PORT=8080 bash mosaix/start-web.sh "$INPUT"
 docker exec mosaix-daq valkey-cli keys '*:fair-mq-state'
@@ -73,6 +102,11 @@ During RUN use the first line below to count received TFs. Wait for all six EOFs
 
 ```bash
 wc -l "$OUT/received.jsonl"
+```
+
+**After STOP**, wait for the receiver to exit, then run:
+
+```bash
 cat "$OUT/eos.json"
 python3 -c 'import json,sys; print(sum(len(json.loads(line)[4]) for line in open(sys.argv[1])))' "$OUT/received.jsonl"
 ```
@@ -95,8 +129,8 @@ export BUILD="$PWD/mosaix/build-sif"
 export APPTAINERENV_WINDOWS=10
 export APPTAINERENV_ORIGINS=0,0,0,0,0,0
 export LOGS=$(mktemp -d "$PWD/../daq.XXXXXX")
-apptainer pull "$SIF/spadi-devel-full.sif" "docker://$SPADI_IMAGE"
-apptainer pull "$SIF/eic_xl.sif" "docker://$EIC_IMAGE"
+test -s "$SIF/spadi-devel-full.sif" || apptainer pull "$SIF/spadi-devel-full.sif" "docker://$SPADI_IMAGE"
+test -s "$SIF/eic_xl.sif" || apptainer pull "$SIF/eic_xl.sif" "docker://$EIC_IMAGE"
 apptainer exec --cleanenv --bind "$PWD/mosaix:/src:ro,$BUILD:/build" \
   "$SIF/eic_xl.sif" /opt/local/sbin/entrypoint.sh bash -lc '
   set -e
@@ -144,6 +178,11 @@ During RUN use the first line below to count received TFs. Wait for all six EOFs
 
 ```bash
 wc -l "$OUT/received.jsonl"
+```
+
+**After STOP**, wait for the receiver to exit, then run:
+
+```bash
 cat "$OUT/eos.json"
 python3 -c 'import json,sys; print(sum(len(json.loads(line)[4]) for line in open(sys.argv[1])))' "$OUT/received.jsonl"
 ```
@@ -159,7 +198,7 @@ wait "$DAQ_PID" || true
 
 ## Reading the results
 
-For the December 17 synthetic-trigger sample, expect 100 lines in received.jsonl, both data_messages_emitted and eos_sequence equal to 100, and 4,086 hits. Compare other inputs with the STF count per layer. If ready.json is missing, inspect the receiver terminal and eicrecon.log before RUN. Avoid a second receiver on port 5569. Keep EICrecon running until STOP sends EOS.
+**This Drive sample has 100 TFs and 4,616 hits.** For the separate December 17 synthetic-trigger sample, expect 100 lines in received.jsonl, both data_messages_emitted and eos_sequence equal to 100, and 4,086 hits. Compare other inputs with the STF count per layer. If ready.json is missing, inspect the receiver terminal and eicrecon.log before RUN. Avoid a second receiver on port 5569. Keep EICrecon running until STOP sends EOS.
 
 ## When the stock TimeFrameBuilder works
 
