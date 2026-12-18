@@ -4,16 +4,46 @@ Language: [English](README.md) | [日本語](README.ja.md)
 
 MosaixReplayer × 6 → TimeFrameBuilder × 1 → MXTFB × 1 → EICrecon (MXTF / ETZ1 v3)
 
-MacではDocker Desktop、LinuxではApptainerを使います。以下の共通手順を実行し、INPUTには `plane0.mxcr` ～ `plane5.mxcr` のあるディレクトリを指定してください。
+## 最初の試験（MacとLinux共通）
+
+Git、Python 3.9以上、curlが必要です。MacはDocker DesktopとXQuartzを起動してください。LinuxはApptainerを使用します。新しい作業ディレクトリで下のブロックを実行します。すでに同じブランチを取得済みなら、リポジトリ直下で `git pull --ff-only` を実行してから、下の `python3` の行以降を実行してください。
+
+[Google Driveの6面RAW](https://drive.google.com/file/d/1PH86zMENqidgD52rRgSfTCasSMS-81Sc/view) を自動取得します。12月18日の共有分は12月16日と同じ `MOSAIX_6planes_sample_20261216.tar.gz` です。アーカイブと各RAWのSHA-256を検査し、原本は `../mosaix-raw-20261216/sample_6planes/` に保存します。実TRIGGERがあるのはFemID 1と3だけです。試験用コピーには各面の元ヘッダーと先頭のローカルwindow 0～999のDATAだけを使い、10 windowsごとに合成TRIGGERを追加します。実機同期や物理相関の検証には使えません。
 
 ```bash
 git clone --branch feature/mosaix-mxtf-kek-pf-ar-202612 --single-branch \
   https://github.com/nobukoba/nestdaq-user-impl.git nestdaq-kek-pf-ar-202612
 cd nestdaq-kek-pf-ar-202612
-export INPUT=/absolute/path/to/input
+python3 mosaix/prepare_raw.py ../mosaix-raw-20261216
+export INPUT="$PWD/../mosaix-raw-20261216/synthetic-trigger"
 export SPADI_IMAGE=ghcr.io/nobukoba/spadi-containers-first-trial/spadi-devel-full@sha256:12f7380216b2da22f1989149a026692fe2ea71d2c746126caed8cce0503ef51c
 export EIC_IMAGE=eicweb/eic_xl@sha256:adfad8d3ad800b2ee3f14a6f62f3294d136ef110e04ab5644cc70ec301386527
 ```
+
+Googleの確認画面などで取得できない場合は、上のリンクからブラウザでダウンロードし、次を実行します。すでにSHA256 OKが6行出た場合は不要です。
+
+```bash
+python3 mosaix/prepare_raw.py ../mosaix-raw-20261216 --archive "$HOME/Downloads/MOSAIX_6planes_sample_20261216.tar.gz"
+```
+
+## Macで最短の起動方法
+
+共通手順の続きとして下の1行を実行します。Linuxの場合はBに進んでください。Macの詳細手順Aと同時には実行しません。
+
+```bash
+bash mosaix/demo-mac.sh
+```
+
+1. 初回はビルドを待ちます。端末にREADYが出たら [デモ用Web Controller](http://127.0.0.1:18080/) を開きます。デモは `mosaix-demo-daq` と `mosaix-demo-eic` を使い、通常の8080番とは別に動きます。
+2. **INIT DEVICE** → D-R合計8 → **INIT TASK** → Rdy合計8 → **RUN**。端末に `100 TF received` が出たら **STOP**。
+3. 端末で `PASS: 100 TF, 4616 hits, EOS 100` を確認します。各面は順に526、96、626、153、237、2,978ヒットです。受信結果は端末のOutput欄に表示されたディレクトリに残ります。
+4. Rdy合計8 → **RESET TASK** → D-R合計8 → **RESET DEVICE** → Idle合計8 → **END PROCESS**。最後に下のコマンドでデモを終了します。次回は同じ起動行で再実行でき、ソース更新後の再ビルドには `bash mosaix/demo-mac.sh --rebuild` を使います。
+
+```bash
+bash mosaix/demo-mac.sh --down
+```
+
+## 詳細手順で使うイメージ
 
 | 用途 | OCI image (linux/amd64) | Docker コンテナ名 | Apptainer SIF |
 |---|---|---|---|
@@ -32,7 +62,7 @@ Web Controllerのサービス名は **MosaixReplayer** です。xtermの `Mosaix
 
 **MacはA、LinuxはBに進んでください。** 既定値は10 windows/TFの合成境界試験用です。
 
-## A · Mac (macOS) + Docker Desktop
+## A · Mac (macOS) + Docker Desktop · 手動起動
 
 Docker DesktopとXQuartzをインストール済みのMacで実行します。XQuartzの初回インストール後にDISPLAYが未設定なら再ログインしてください。Apple Siliconでもlinux/amd64を指定します。Dockerが起動し、XQuartzが利用できることを確認してからビルドします。
 ```bash
@@ -42,8 +72,7 @@ export PATH="/opt/X11/bin:$PATH"
 docker info >/dev/null
 xdpyinfo >/dev/null
 command -v xterm curl
-docker pull --platform linux/amd64 "$SPADI_IMAGE"
-docker pull --platform linux/amd64 "$EIC_IMAGE"
+bash mosaix/pull-images.sh "$SPADI_IMAGE" "$EIC_IMAGE"
 bash mosaix/build-spadi.sh
 DAQ_NAME=mosaix-daq DAQ_PORT=8080 bash mosaix/start-web.sh "$INPUT"
 docker exec mosaix-daq valkey-cli keys '*:fair-mq-state'
@@ -73,6 +102,11 @@ RUN中は下記の1行目で受信TF数を確認します。6面のEOFと予定T
 
 ```bash
 wc -l "$OUT/received.jsonl"
+```
+
+**STOP後**、受信側が終了してから実行します。
+
+```bash
 cat "$OUT/eos.json"
 python3 -c 'import json,sys; print(sum(len(json.loads(line)[4]) for line in open(sys.argv[1])))' "$OUT/received.jsonl"
 ```
@@ -95,8 +129,8 @@ export BUILD="$PWD/mosaix/build-sif"
 export APPTAINERENV_WINDOWS=10
 export APPTAINERENV_ORIGINS=0,0,0,0,0,0
 export LOGS=$(mktemp -d "$PWD/../daq.XXXXXX")
-apptainer pull "$SIF/spadi-devel-full.sif" "docker://$SPADI_IMAGE"
-apptainer pull "$SIF/eic_xl.sif" "docker://$EIC_IMAGE"
+test -s "$SIF/spadi-devel-full.sif" || apptainer pull "$SIF/spadi-devel-full.sif" "docker://$SPADI_IMAGE"
+test -s "$SIF/eic_xl.sif" || apptainer pull "$SIF/eic_xl.sif" "docker://$EIC_IMAGE"
 apptainer exec --cleanenv --bind "$PWD/mosaix:/src:ro,$BUILD:/build" \
   "$SIF/eic_xl.sif" /opt/local/sbin/entrypoint.sh bash -lc '
   set -e
@@ -144,6 +178,11 @@ RUN中は下記の1行目で受信TF数を確認します。6面のEOFと予定T
 
 ```bash
 wc -l "$OUT/received.jsonl"
+```
+
+**STOP後**、受信側が終了してから実行します。
+
+```bash
 cat "$OUT/eos.json"
 python3 -c 'import json,sys; print(sum(len(json.loads(line)[4]) for line in open(sys.argv[1])))' "$OUT/received.jsonl"
 ```
@@ -159,7 +198,7 @@ wait "$DAQ_PID" || true
 
 ## 受信結果の見方
 
-12月17日の合成TRIGGER試験例では、received.jsonlが100行、eos.jsonのdata_messages_emittedとeos_sequenceが両方100、合計4,086ヒットです。別データでは各面のSTF数と比較します。ready.jsonがなければRUNせず、受信端末とeicrecon.logを確認します。5569番で既存の受信側が待機中なら二重起動しません。STOPでEOSが送られるまでEICreconを終了しないでください。
+**今回のDriveサンプルは100 TF・4,616ヒット**です。別の12月17日の合成TRIGGER試験例では、received.jsonlが100行、eos.jsonのdata_messages_emittedとeos_sequenceが両方100、合計4,086ヒットです。別データでは各面のSTF数と比較します。ready.jsonがなければRUNせず、受信端末とeicrecon.logを確認します。5569番で既存の受信側が待機中なら二重起動しません。STOPでEOSが送られるまでEICreconを終了しないでください。
 
 ## 標準TimeFrameBuilderの適用条件
 
