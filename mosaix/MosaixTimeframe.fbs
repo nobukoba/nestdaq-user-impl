@@ -1,0 +1,5 @@
+namespace eic.telescope.streaming.mosaix_fb;
+struct Hit { layer:ubyte; tile:ubyte; column:ushort; row:ushort; window:uint; }
+table Timeframe { timeframe_id:ulong = null; hits:[Hit] (required); }
+root_type Timeframe;
+file_identifier "MXTF";
