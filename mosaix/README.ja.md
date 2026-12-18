@@ -4,7 +4,7 @@ Language: [English](README.md) | [日本語](README.ja.md)
 
 MosaixSTFB × 6 → TimeFrameBuilder × 1 → MXTFB × 1 → EICrecon (MXTF / ETZ1 v3)
 
-DockerかApptainerのどちらかを選びます。最初に同じ端末で以下を実行し、INPUTを実際のディレクトリに変更します。各面のファイル名は `plane0.mxcr` ～ `plane5.mxcr` です。
+MacではDocker Desktop、LinuxではApptainerを使います。以下の共通手順を実行し、INPUTには `plane0.mxcr` ～ `plane5.mxcr` のあるディレクトリを指定してください。
 
 ```bash
 git clone --branch feature/mosaix-mxtf-kek-pf-ar-202612 --single-branch \
@@ -22,7 +22,7 @@ export EIC_IMAGE=eicweb/eic_xl@sha256:adfad8d3ad800b2ee3f14a6f62f3294d136ef110e0
 
 **受信側の前提**　EICイメージだけではMXTFを受信できません。以下の受信例では、同じEICイメージでビルドしたMXTF対応の互換プラグイン `TelescopeStreaming.so` と `MosaixParentAudit.so` を使います。これらとRAWデータは別途必要です。熊岡さんの旧ETFB専用版では動きません。別のMXTF受信側がある場合は受信例を省略し、その受信側をRUN前に起動してください。
 
-**実行環境を1つ選びます。** MacはA、LinuxはBまたはCです。AとBは同じDocker受信例に進みます。いずれも既定値は10 windows/TFの合成境界試験用です。
+**MacはA、LinuxはBに進んでください。** 既定値は10 windows/TFの合成境界試験用です。
 
 ## A · Mac (macOS) + Docker Desktop
 
@@ -41,28 +41,9 @@ DAQ_NAME=mosaix-daq DAQ_PORT=8080 bash mosaix/start-web.sh "$INPUT"
 docker exec mosaix-daq valkey-cli keys '*:fair-mq-state'
 ```
 
-次は「Docker受信例」に進みます。Linux用の起動は不要です。
+Macで9枚のxtermと[Web Controller](http://127.0.0.1:8080/) が開きます。
 
-## B · Linux x86_64 + Docker Engine
-
-Docker Engineが使えるLinux端末で実行します。Ubuntu/Debianでは必要に応じて `sudo apt-get install curl xterm x11-utils xdg-utils` で画面用のツールを用意します。
-```bash
-uname -m
-docker info >/dev/null
-command -v xterm xdpyinfo curl xdg-open
-xdpyinfo >/dev/null
-docker pull --platform linux/amd64 "$SPADI_IMAGE"
-docker pull --platform linux/amd64 "$EIC_IMAGE"
-bash mosaix/build-spadi.sh
-DAQ_NAME=mosaix-daq DAQ_PORT=8080 bash mosaix/start-web.sh "$INPUT"
-docker exec mosaix-daq valkey-cli keys '*:fair-mq-state'
-```
-
-X11のないLinuxでは、画面用の確認を省略し、上の起動行を `XTERM=0 OPEN_BROWSER=0 bash mosaix/start-web.sh "$INPUT"` に置き換えます。遠隔操作する場合はMacの別端末から `ssh -N -L 18080:127.0.0.1:8080 user@daq-host` を実行し、[転送先](http://127.0.0.1:18080/) を開きます。
-
-MacとLinuxのGUI環境では、9枚のxtermと[Web Controller](http://127.0.0.1:8080/) が開きます。
-
-## Docker受信例
+### MacでのDocker受信例
 
 ```bash
 export PLUGINS=/absolute/path/to/build/tf
@@ -84,9 +65,9 @@ Receiver ready を確認し、[操作](#操作) に進みます。STOP後に受�
 bash mosaix/start-web.sh --down
 ```
 
-## C · Linux x86_64 + Apptainer
+## B · Linux x86_64 + Apptainer
 
-LinuxのApptainer用です。MacではDockerを使用してください。起動スクリプトはSPADIのDocker環境で8台のIdleを確認済みです。SIFでの実行は未検証です。ホストのネットワークを共有するため、6379、5901、5902、8080、5569番を空けてください。Docker版との同時実行は避けてください。
+LinuxではApptainerを使用します。SIFでの実行は未検証です。ホストのネットワークを共有するため、6379、5901、5902、8080、5569番を空けてください。
 
 ```bash
 apptainer version
@@ -149,7 +130,7 @@ wait "$DAQ_PID" || true
 
 標準TFBのまま使える条件は、INIT TASK時に6台が接続済みで、各面が各IDにつき1本のSTFを同じID順に出し、タイムアウトまでに6本すべてが到着することです。MOSAIXでは標準TDC用の区切り検査を `--enable-check-hbf false` で無効化し、MXTFBが末尾のTRIGGERを照合します。
 
-独立したDockerコンテナで `bash mosaix/test-tfb.sh` を実行すると、合成STFで次の動作を再現できます。初回はホストのPython 3とpipでコンテナ用のpyzmqを取得します。テストは標準TFBのみを対象とし、EICreconは不要です。
+Macでは、独立したDockerコンテナで `bash mosaix/test-tfb.sh` を実行すると、合成STFで次の動作を再現できます。初回はホストのPython 3とpipでコンテナ用のpyzmqを取得します。テストは標準TFBのみを対象とし、EICreconは不要です。
 
 | 入力 | 標準TFBで観測した出力 |
 |---|---|
@@ -173,4 +154,4 @@ wait "$DAQ_PID" || true
 
 MXTFBは13パートを検査し、送信連番を0から開始します。形式識別子はMXTF、通信はETZ1 v3 REQ/REPです。既定の `WINDOWS=10` と `ORIGINS=0,0,0,0,0,0` は合成境界試験用です。実機では1 TFの固定ウィンドウ数と各面の同期済み先頭カウンターを指定してください。同期は自動推定しません。欠番、重複、範囲外、ACK異常では処理を停止します。
 
-`DAQ_PORT` は既定8080、`DAQ_SEVERITY=debug` でTF別ACKを表示します。画面なしの試験だけ `XTERM=0 OPEN_BROWSER=0` が使えます。
+Macの起動スクリプトでは、`DAQ_PORT` は既定8080、`DAQ_SEVERITY=debug` でTF別ACKを表示します。画面なしの試験だけ `XTERM=0 OPEN_BROWSER=0` が使えます。
