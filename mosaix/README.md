@@ -2,7 +2,7 @@ Language: [English](README.md) | [日本語](README.ja.md)
 
 # KEK PF-AR 2026-12 · MOSAIX / NestDAQ / EICrecon
 
-MosaixSTFB × 6 → TimeFrameBuilder × 1 → MXTFB × 1 → EICrecon (MXTF / ETZ1 v3)
+MosaixReplayer × 6 → TimeFrameBuilder × 1 → MXTFB × 1 → EICrecon (MXTF / ETZ1 v3)
 
 Use Docker Desktop on macOS and Apptainer on Linux. Run the common setup below and set INPUT to the directory containing `plane0.mxcr` through `plane5.mxcr`.
 
@@ -20,7 +20,15 @@ export EIC_IMAGE=eicweb/eic_xl@sha256:adfad8d3ad800b2ee3f14a6f62f3294d136ef110e0
 | NestDAQ + daq-webctl | `ghcr.io/nobukoba/spadi-containers-first-trial/spadi-devel-full` | `mosaix-daq` | `spadi-devel-full.sif` |
 | flatc + EICrecon | `eicweb/eic_xl` | `mosaix-eic` | `eic_xl.sif` |
 
-**Receiver prerequisite**　The EIC image alone cannot receive MXTF. The receiver examples require separately built MXTF-compatible `TelescopeStreaming.so` and `MosaixParentAudit.so` plugins from the same EIC image. Neither these plugins nor RAW data are bundled. The older ETFB-only receiver is incompatible. If using your own MXTF receiver, skip the example receiver commands and start it before RUN.
+### Which process replays the files?
+
+Select **MosaixReplayer** in Web Controller. The six xterms named `MosaixReplayer-0` through `MosaixReplayer-5` correspond to `plane0.mxcr` through `plane5.mxcr`. Each runs [MosaixSTFB](MosaixSTFB.cxx) in file mode, for example `MosaixSTFB --fem-id 0 --mxcr-file /input/plane0.mxcr`. The launcher registers all six. No separate Python sender or replay process is needed. Each RUN starts at the beginning. Use six files with matching TRIGGER records.
+
+### Which EICrecon receiver?
+
+This adapts the readiness, RUN and EOS sequence in [Kumaoka’s MOSAIX Beam Test guide](https://docs.google.com/document/d/15EEeyG1HfL8JujpLnzjQhbRwRAMpibMvcaGkm2IRX5E/edit) to [public commit 2a58000](https://github.com/11kumaoka/EICTelescopeOnlineAlignment/commit/2a58000f4da4ee95888d7214e62dd51a9fb62be0). No Git bundle is needed. [eicrecon.sh](eicrecon.sh) fetches the public source, applies the [MXTF adapter](convert.h) to a separate copy and builds TelescopeStreaming and MosaixParentAudit. The original checkout stays intact.
+
+This verifies **RawTrackerHit creation**. The adapter uses `mosaix-tf-ack`, 50 µs per window, 10 windows per TF, placeholder run 0 and charge 1. It does not require the guide’s 50313e6 receiver URI `mosaix-mxtf-ack` or `active_layer_mask`. Port 8080 controls NestDAQ. Port 8081 Hit Monitoring, monitoring.root and tracking are unavailable in this setup.
 
 **Follow A on macOS or B on Linux.** Defaults assume synthetic boundaries with 10 windows per TF.
 
@@ -43,24 +51,34 @@ docker exec mosaix-daq valkey-cli keys '*:fair-mq-state'
 
 Nine xterms and the [Web Controller](http://127.0.0.1:8080/) open on the Mac.
 
-### Docker receiver example on macOS
+### Mac · Docker · EICrecon
+
+Use the same shell after launching NestDAQ above. Build once. Run receive once per RUN and keep the terminal open while it waits for data.
 
 ```bash
-export PLUGINS=/absolute/path/to/build/tf
-export OUT=$(mktemp -d "$PWD/../receiver.XXXXXX")
-docker run -d --rm --platform linux/amd64 --name mosaix-eic --network container:mosaix-daq \
-  -v "$PLUGINS:/plugins:ro" -v "$OUT:/data" -w /data "$EIC_IMAGE" bash -lc '
-  export JANA_PLUGIN_PATH="/plugins:${JANA_PLUGIN_PATH:-}"
-  exec eicrecon -Pplugins_to_ignore=default -Pplugins=log,TelescopeStreaming,MosaixParentAudit \
-    -Pnthreads=1 -Pmosaix_audit:output=/data/received.jsonl \
-    -Ptelescope_zmq_source:run_id=test -Ptelescope_zmq_source:ready_file=/data/ready.json \
-    -Ptelescope_zmq_source:eos_file=/data/eos.json mosaix-tf-ack:tcp://127.0.0.1:5569'
-docker logs --tail 20 mosaix-eic
-for i in {1..60}; do test -s "$OUT/ready.json" && break; sleep 1; done
-test -s "$OUT/ready.json" && echo "Receiver ready"
+docker exec mosaix-daq ls /tmp/MosaixReplayer-0.log
+bash mosaix/eicrecon.sh build docker
+bash mosaix/eicrecon.sh receive docker
 ```
 
-Wait for Receiver ready, then use [Run control](#run-control). After STOP and receiver exit, shut down the DAQ with the following command.
+In a second terminal at the checkout root, run the following. Confirm OUT matches the receiver’s `Output:` line and ready.json is present before following [Run control](#run-control).
+
+```bash
+OUT=$(ls -td ../mosaix-eic-docker/run.*/ | head -1)
+echo "$OUT"
+cat "$OUT/ready.json"
+```
+
+During RUN use the first line below to count received TFs. Wait for all six EOFs and the expected TF count before STOP. Once EICrecon exits, use the remaining lines to check EOS and hits. After RESET TASK, RESET DEVICE and END PROCESS, run the shutdown command in the first terminal.
+
+```bash
+wc -l "$OUT/received.jsonl"
+cat "$OUT/eos.json"
+python3 -c 'import json,sys; print(sum(len(json.loads(line)[4]) for line in open(sys.argv[1])))' "$OUT/received.jsonl"
+```
+
+Shutdown
+
 ```bash
 bash mosaix/start-web.sh --down
 ```
@@ -98,33 +116,50 @@ DAQ_PID=$!
 
 After Ready appears, run this in the same terminal with X11 and xterm available.
 ```bash
-for id in web MXTFB-0 TFB-0 MosaixSTFB-{0..5}; do
+for id in web MXTFB-0 TFB-0 MosaixReplayer-{0..5}; do
   xterm -T "$id" -e tail -n 80 -F "$LOGS/$id.log" &
 done
 xdg-open http://127.0.0.1:8080/
 ```
 
-### Apptainer receiver example
+### Linux · Apptainer · EICrecon
+
+Use the same shell after launching NestDAQ above. Build once. Run receive once per RUN and keep the terminal open while it waits for data.
 
 ```bash
-export PLUGINS=/absolute/path/to/build/tf
-export OUT=$(mktemp -d "$PWD/../receiver.XXXXXX")
-apptainer exec --cleanenv --bind "$PLUGINS:/plugins:ro,$OUT:/data" --pwd /data \
-  "$SIF/eic_xl.sif" /opt/local/sbin/entrypoint.sh bash -lc '
-  export JANA_PLUGIN_PATH="/plugins:${JANA_PLUGIN_PATH:-}"
-  exec eicrecon -Pplugins_to_ignore=default -Pplugins=log,TelescopeStreaming,MosaixParentAudit \
-    -Pnthreads=1 -Pmosaix_audit:output=/data/received.jsonl \
-    -Ptelescope_zmq_source:run_id=test -Ptelescope_zmq_source:ready_file=/data/ready.json \
-    -Ptelescope_zmq_source:eos_file=/data/eos.json mosaix-tf-ack:tcp://127.0.0.1:5569' >"$OUT/eic.log" 2>&1 &
+ls "$LOGS/MosaixReplayer-0.log"
+bash mosaix/eicrecon.sh build apptainer
+bash mosaix/eicrecon.sh receive apptainer
 ```
 
-For the example receiver, wait for `$OUT/ready.json` before RUN. After STOP, reset and END PROCESS, run this in the original terminal.
+In a second terminal at the checkout root, run the following. Confirm OUT matches the receiver’s `Output:` line and ready.json is present before following [Run control](#run-control).
+
+```bash
+OUT=$(ls -td ../mosaix-eic-apptainer/run.*/ | head -1)
+echo "$OUT"
+cat "$OUT/ready.json"
+```
+
+During RUN use the first line below to count received TFs. Wait for all six EOFs and the expected TF count before STOP. Once EICrecon exits, use the remaining lines to check EOS and hits. After RESET TASK, RESET DEVICE and END PROCESS, run the shutdown command in the first terminal.
+
+```bash
+wc -l "$OUT/received.jsonl"
+cat "$OUT/eos.json"
+python3 -c 'import json,sys; print(sum(len(json.loads(line)[4]) for line in open(sys.argv[1])))' "$OUT/received.jsonl"
+```
+
+Shutdown
+
 ```bash
 kill -TERM "$DAQ_PID"
 wait "$DAQ_PID" || true
 ```
 
 [Apptainer pull](https://apptainer.org/docs/user/latest/cli/apptainer_pull.html) · [Apptainer exec](https://apptainer.org/docs/user/latest/cli/apptainer_exec.html)
+
+## Reading the results
+
+For the December 17 synthetic-trigger sample, expect 100 lines in received.jsonl, both data_messages_emitted and eos_sequence equal to 100, and 4,086 hits. Compare other inputs with the STF count per layer. If ready.json is missing, inspect the receiver terminal and eicrecon.log before RUN. Avoid a second receiver on port 5569. Keep EICrecon running until STOP sends EOS.
 
 ## When the stock TimeFrameBuilder works
 
@@ -143,7 +178,7 @@ The test uses 500 ms instead of the normal 10 seconds. Completion is based on th
 
 ## Run control
 
-1. Select all services and instances. Check Idle counts for MosaixSTFB (6), TFB (1) and MXTFB (1). Set RUN #.
+1. Select all services and instances. Check Idle counts for MosaixReplayer (6), TFB (1) and MXTFB (1). Set RUN #.
 2. Click **INIT DEVICE**, wait for eight D-R entries, click **INIT TASK**, wait for eight Rdy entries, then click **RUN**. TFB counts connected sources at task initialization.
 3. Wait for all six EOF messages and the expected receiver count before **STOP**. Early STOP can leave data in flight. MXTFB sends EOS on STOP and logs `MXTFB EOS ACK` with totals. ACK confirms receipt only.
 4. Click **RESET TASK**, wait for D-R, then **RESET DEVICE** to return to Idle. Restart the receiver if it exits on EOS before the next RUN. To finish, choose **END PROCESS** and use the shutdown command for your runtime.
@@ -154,7 +189,7 @@ MXTFB checks the 13 parts, starts sequence at zero per RUN and uses ETZ1 v3 REQ/
 
 For the macOS launcher, set `DAQ_PORT` to change port 8080 or `DAQ_SEVERITY=debug` for per-TF ACK logs. Headless tests can use `XTERM=0 OPEN_BROWSER=0`.
 
-## Python reference processor
+## Optional Python reference processor (separate from MosaixReplayer)
 
 This standalone Python process receives the unmodified TimeFrameBuilder's ZeroMQ PUSH output via PULL. It sends one FlatBuffers MXTF per six-layer timeframe to an EICrecon REP endpoint. No FileSink or FairMQ build changes are required. The process does not implement FairMQ run control.
 
