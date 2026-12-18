@@ -1,39 +1,156 @@
-Language: [English](README.md) | 日本語
+Language: [English](README.md) | [日本語](README.ja.md)
 
-# MOSAIX の Web Controller 実行手順
+# KEK PF-AR 2026-12 · MOSAIX / NestDAQ / EICrecon
 
-MosaixSTFB 6台 → 標準 TimeFrameBuilder 1台 → MXTFB 1台 → EICrecon の構成です。既存のSTFBuilderとTimeFrameBuilderは変更しません。C++ DeviceではPythonを使用しません。
+MosaixSTFB × 6 → TimeFrameBuilder × 1 → MXTFB × 1 → EICrecon (MXTF / ETZ1 v3)
 
-## 準備と起動
-
-Docker、bash、curl、xterm、xdpyinfoを使用します。MacではDocker DesktopとXQuartzを起動してください。リポジトリ直下から実行します。入力ディレクトリには先頭ヘッダー付きの plane0.mxcr ～ plane5.mxcr を置きます。
+DockerかApptainerのどちらかを選びます。最初に同じ端末で以下を実行し、INPUTを実際のディレクトリに変更します。各面のファイル名は `plane0.mxcr` ～ `plane5.mxcr` です。
 
 ```bash
+git clone --branch feature/mosaix-mxtf-kek-pf-ar-202612 --single-branch \
+  https://github.com/nobukoba/nestdaq-user-impl.git nestdaq-kek-pf-ar-202612
+cd nestdaq-kek-pf-ar-202612
+export INPUT=/absolute/path/to/input
+export SPADI_IMAGE=ghcr.io/nobukoba/spadi-containers-first-trial/spadi-devel-full@sha256:12f7380216b2da22f1989149a026692fe2ea71d2c746126caed8cce0503ef51c
+export EIC_IMAGE=eicweb/eic_xl@sha256:adfad8d3ad800b2ee3f14a6f62f3294d136ef110e04ab5644cc70ec301386527
+```
+
+| 用途 | OCI image (linux/amd64) | Docker コンテナ名 | Apptainer SIF |
+|---|---|---|---|
+| NestDAQ + daq-webctl | `ghcr.io/nobukoba/spadi-containers-first-trial/spadi-devel-full` | `mosaix-daq` | `spadi-devel-full.sif` |
+| flatc + EICrecon | `eicweb/eic_xl` | `mosaix-eic` | `eic_xl.sif` |
+
+**受信側の前提**　EICイメージだけではMXTFを受信できません。以下の受信例では、同じEICイメージでビルドしたMXTF対応の互換プラグイン `TelescopeStreaming.so` と `MosaixParentAudit.so` を使います。これらとRAWデータは別途必要です。熊岡さんの旧ETFB専用版では動きません。別のMXTF受信側がある場合は受信例を省略し、その受信側をRUN前に起動してください。
+
+**実行環境を1つ選びます。** MacはA、LinuxはBまたはCです。AとBは同じDocker受信例に進みます。いずれも既定値は10 windows/TFの合成境界試験用です。
+
+## A · Mac (macOS) + Docker Desktop
+
+Docker DesktopとXQuartzをインストール済みのMacで実行します。XQuartzの初回インストール後にDISPLAYが未設定なら再ログインしてください。Apple Siliconでもlinux/amd64を指定します。Dockerが起動し、XQuartzが利用できることを確認してからビルドします。
+```bash
+open -a Docker
+open -a XQuartz
+export PATH="/opt/X11/bin:$PATH"
+docker info >/dev/null
+xdpyinfo >/dev/null
+command -v xterm curl
+docker pull --platform linux/amd64 "$SPADI_IMAGE"
+docker pull --platform linux/amd64 "$EIC_IMAGE"
 bash mosaix/build-spadi.sh
-bash mosaix/start-web.sh /absolute/path/to/input
+DAQ_NAME=mosaix-daq DAQ_PORT=8080 bash mosaix/start-web.sh "$INPUT"
+docker exec mosaix-daq valkey-cli keys '*:fair-mq-state'
 ```
 
-ビルドはEICイメージのflatcと同じ版のヘッダーを使い、spadi-devel-fullでコンパイルします。ネイティブ環境ではFairMQ、Boost、FairLogger、fmt、nlohmann/json、ZeroMQ、FlatBuffersとflatcを用意し、次の手順でもビルドできます。
+次は「Docker受信例」に進みます。Linux用の起動は不要です。
+
+## B · Linux x86_64 + Docker Engine
+
+Docker Engineが使えるLinux端末で実行します。Ubuntu/Debianでは必要に応じて `sudo apt-get install curl xterm x11-utils xdg-utils` で画面用のツールを用意します。
+```bash
+uname -m
+docker info >/dev/null
+command -v xterm xdpyinfo curl xdg-open
+xdpyinfo >/dev/null
+docker pull --platform linux/amd64 "$SPADI_IMAGE"
+docker pull --platform linux/amd64 "$EIC_IMAGE"
+bash mosaix/build-spadi.sh
+DAQ_NAME=mosaix-daq DAQ_PORT=8080 bash mosaix/start-web.sh "$INPUT"
+docker exec mosaix-daq valkey-cli keys '*:fair-mq-state'
+```
+
+X11のないLinuxでは、画面用の確認を省略し、上の起動行を `XTERM=0 OPEN_BROWSER=0 bash mosaix/start-web.sh "$INPUT"` に置き換えます。遠隔操作する場合はMacの別端末から `ssh -N -L 18080:127.0.0.1:8080 user@daq-host` を実行し、[転送先](http://127.0.0.1:18080/) を開きます。
+
+MacとLinuxのGUI環境では、9枚のxtermと[Web Controller](http://127.0.0.1:8080/) が開きます。
+
+## Docker受信例
 
 ```bash
-cmake -S mosaix -B mosaix/build -DCMAKE_PREFIX_PATH=/opt/spadi
-cmake --build mosaix/build -j2
+export PLUGINS=/absolute/path/to/build/tf
+export OUT=$(mktemp -d "$PWD/../receiver.XXXXXX")
+docker run -d --rm --platform linux/amd64 --name mosaix-eic --network container:mosaix-daq \
+  -v "$PLUGINS:/plugins:ro" -v "$OUT:/data" -w /data "$EIC_IMAGE" bash -lc '
+  export JANA_PLUGIN_PATH="/plugins:${JANA_PLUGIN_PATH:-}"
+  exec eicrecon -Pplugins_to_ignore=default -Pplugins=log,TelescopeStreaming,MosaixParentAudit \
+    -Pnthreads=1 -Pmosaix_audit:output=/data/received.jsonl \
+    -Ptelescope_zmq_source:run_id=test -Ptelescope_zmq_source:ready_file=/data/ready.json \
+    -Ptelescope_zmq_source:eos_file=/data/eos.json mosaix-tf-ack:tcp://127.0.0.1:5569'
+docker logs --tail 20 mosaix-eic
+for i in {1..60}; do test -s "$OUT/ready.json" && break; sleep 1; done
+test -s "$OUT/ready.json" && echo "Receiver ready"
 ```
 
-起動すると、専用のValkey、daq-webctl、8台のDeviceが立ち上がります。ホスト上のxterm 9枚はログ表示用です。ウィンドウを閉じてもDeviceは停止しません。ブラウザは [DAQ Controller](http://127.0.0.1:8080/) を開きます。ホストから公開するのはループバックのWebポートだけです。
+Receiver ready を確認し、[操作](#操作) に進みます。STOP後に受信側の終了を確認し、最後に以下でDAQを終了します。
+```bash
+bash mosaix/start-web.sh --down
+```
 
-**RUN前に** MXTF対応のEICrecon受信側を起動してください。既定では受信コンテナに `--network container:mosaix-daq` を付け、コンテナ内で5569番をbindします。別の受信先なら起動前に `EIC_ENDPOINT` を設定します。旧ETFB専用EventSourceでは受信できません。受信側のビルドと実験RAWは含みません。
+## C · Linux x86_64 + Apptainer
+
+LinuxのApptainer用です。MacではDockerを使用してください。起動スクリプトはSPADIのDocker環境で8台のIdleを確認済みです。SIFでの実行は未検証です。ホストのネットワークを共有するため、6379、5901、5902、8080、5569番を空けてください。Docker版との同時実行は避けてください。
+
+```bash
+apptainer version
+export SIF="$PWD/../kek-pf-ar-202612-sif"
+mkdir -p "$SIF" mosaix/build-sif
+export BUILD="$PWD/mosaix/build-sif"
+export APPTAINERENV_WINDOWS=10
+export APPTAINERENV_ORIGINS=0,0,0,0,0,0
+export LOGS=$(mktemp -d "$PWD/../daq.XXXXXX")
+apptainer pull "$SIF/spadi-devel-full.sif" "docker://$SPADI_IMAGE"
+apptainer pull "$SIF/eic_xl.sif" "docker://$EIC_IMAGE"
+apptainer exec --cleanenv --bind "$PWD/mosaix:/src:ro,$BUILD:/build" \
+  "$SIF/eic_xl.sif" /opt/local/sbin/entrypoint.sh bash -lc '
+  set -e
+  mkdir -p /build/flatbuffers
+  cp -RL /opt/local/include/flatbuffers/. /build/flatbuffers/
+  flatc --cpp --scoped-enums -o /build /src/MosaixTimeframe.fbs'
+apptainer exec --cleanenv --bind "$PWD:/repo:ro,$BUILD:/build" \
+  "$SIF/spadi-devel-full.sif" bash -lc '
+  set -e
+  cmake -S /repo/mosaix -B /build -DCMAKE_PREFIX_PATH=/opt/spadi \
+    -DFLATBUFFERS_INCLUDE=/build -DMXTF_GENERATED=/build
+  cmake --build /build -j2'
+apptainer exec --cleanenv --bind "$PWD/mosaix:/src:ro,$BUILD:/devices:ro,$INPUT:/input:ro,$LOGS:/logs" \
+  "$SIF/spadi-devel-full.sif" bash /src/run-apptainer.sh &
+DAQ_PID=$!
+```
+
+Readyが表示されたら同じ端末で実行します。ホストにX11とxtermが必要です。
+```bash
+for id in web MXTFB-0 TFB-0 MosaixSTFB-{0..5}; do
+  xterm -T "$id" -e tail -n 80 -F "$LOGS/$id.log" &
+done
+xdg-open http://127.0.0.1:8080/
+```
+
+### Apptainer受信例
+
+```bash
+export PLUGINS=/absolute/path/to/build/tf
+export OUT=$(mktemp -d "$PWD/../receiver.XXXXXX")
+apptainer exec --cleanenv --bind "$PLUGINS:/plugins:ro,$OUT:/data" --pwd /data \
+  "$SIF/eic_xl.sif" /opt/local/sbin/entrypoint.sh bash -lc '
+  export JANA_PLUGIN_PATH="/plugins:${JANA_PLUGIN_PATH:-}"
+  exec eicrecon -Pplugins_to_ignore=default -Pplugins=log,TelescopeStreaming,MosaixParentAudit \
+    -Pnthreads=1 -Pmosaix_audit:output=/data/received.jsonl \
+    -Ptelescope_zmq_source:run_id=test -Ptelescope_zmq_source:ready_file=/data/ready.json \
+    -Ptelescope_zmq_source:eos_file=/data/eos.json mosaix-tf-ack:tcp://127.0.0.1:5569' >"$OUT/eic.log" 2>&1 &
+```
+
+受信例では `$OUT/ready.json` の生成を確認してからRUNします。STOP、リセット、END PROCESSの後に、元の端末で次を実行してください。
+```bash
+kill -TERM "$DAQ_PID"
+wait "$DAQ_PID" || true
+```
+
+[Apptainer pull](https://apptainer.org/docs/user/latest/cli/apptainer_pull.html) · [Apptainer exec](https://apptainer.org/docs/user/latest/cli/apptainer_exec.html)
 
 ## 操作
 
 1. Control Targets を all / all にし、State Summaryで MosaixSTFB 6、TFB 1、MXTFB 1 がIdleであることを確認します。RUN #を設定します。
 2. **INIT DEVICE** → 全8台がD-R → **INIT TASK** → 全8台がRdy → **RUN** の順に操作します。接続完了を待ってからINIT TASKを押してください。標準TFBはこの時点で入力数を数えます。
 3. 6面ともEOFになり、受信側で期待したTF数に達するまで待ちます。**STOP** でMXTFBがEOSを送り、ログに `MXTFB EOS ACK` と件数を出します。早いSTOPは未処理データを残すことがあります。ACKは再構成完了を意味しません。
-4. **RESET TASK** → D-R → **RESET DEVICE** → Idle。次のRUNでは必要に応じて受信側を再起動します。終了時は **END PROCESS** の後に次を実行します。
-
-```bash
-bash mosaix/start-web.sh --down
-```
+4. **RESET TASK** → D-R → **RESET DEVICE** → Idle。次のRUNでは必要に応じて受信側を再起動します。終了時は **END PROCESS** の後に、使用した環境の終了手順を実行します。
 
 ## データ条件
 
