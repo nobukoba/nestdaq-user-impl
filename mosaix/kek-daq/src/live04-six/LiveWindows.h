@@ -11,6 +11,7 @@ inline Starts base(const uint8_t* p,size_t left,uint16_t origin,unsigned tf,unsi
     struct Range { int lo=32768,hi=-32769; uint16_t mask=0; };
     Range ranges[12];
     while(left>20){
+        if(left-20<4) throw std::runtime_error("short MXCR record");
         unsigned k=u(p), size=k==3?16:28+2*u(p+2);
         if((k!=1 && k!=3 && k!=4)||size>left-20) throw std::runtime_error("invalid MXCR record");
         if(k==1){

@@ -1,3 +1,4 @@
+#include "RelativeWindows.h"
 #include <fairmq/runFairMQDevice.h>
 #include <fairmq/Device.h>
 #include "SubTimeFrameHeader.h"
@@ -19,6 +20,7 @@ class MosaixSTFB : public FairMQDevice {
     std::ifstream file;
     unsigned fem=0;
     uint32_t previous=0;
+    uint16_t boundary=0;
     uint64_t sent=0;
     bool first=true, eof=false;
     std::vector<uint8_t> pending;
@@ -34,6 +36,7 @@ class MosaixSTFB : public FairMQDevice {
             if (!file) throw std::runtime_error("cannot open MXCR input");
         }
         sent=pos=0;
+        boundary=0;
         first=true; eof=false;
         pending.clear();
     }
@@ -48,6 +51,7 @@ class MosaixSTFB : public FairMQDevice {
         }
         STF s{};
         HBF h{};
+        h.type=live_windows::relative_type;
         h.length=sizeof(h)+pos;
         s.length=sizeof(s)+h.length;
         s.timeFrameId=id;
@@ -60,7 +64,10 @@ class MosaixSTFB : public FairMQDevice {
         auto a=NewMessage(sizeof(s)), b=NewMessage(h.length);
         std::memcpy(a->GetData(),&s,sizeof(s));
         std::memcpy(b->GetData(),&h,sizeof(h));
-        std::memcpy(static_cast<uint8_t*>(b->GetData())+sizeof(h),pending.data(),pos);
+        auto payload=static_cast<uint8_t*>(b->GetData())+sizeof(h);
+        std::memcpy(payload,pending.data(),pos);
+        // First STF contains metadata and the opening boundary only for decoding.
+        if (sent) live_windows::rebase(payload,pos,boundary,id!=previous+1u,id,fem);
         FairMQParts parts;
         parts.AddPart(std::move(a));
         parts.AddPart(std::move(b));
@@ -69,6 +76,7 @@ class MosaixSTFB : public FairMQDevice {
             throw std::runtime_error("STF send failed");
         }
         ++sent;
+        boundary=get16(pending.data()+pos-18);
         previous=id;
         pending.erase(pending.begin(),pending.begin()+pos);
         pos=0;

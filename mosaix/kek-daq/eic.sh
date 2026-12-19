@@ -121,6 +121,11 @@ exec eicrecon \
       -PMosaixMonitoring:snapshotRetentionSeconds=60 \
       "mosaix-mxtf-ack:tcp://127.0.0.1:5570"
 ' 2>&1 | tee "$r/receiver/eicrecon.log"
+# Live 04 keeps the last online view until the next Web Run.
+if [[ $mode == live && ( $MOSAIX_EIC_LIVE_ARG == --live04 || $MOSAIX_EIC_LIVE_ARG == --live-local ) ]]; then
+  wait "$web"
+  exit 0
+fi
 test -s "$r/receiver/eos.json"
 wc -l "$r/receiver/events.jsonl"
 if [[ -f "$r/tracking" && -s "$r/daq-dir" ]]; then

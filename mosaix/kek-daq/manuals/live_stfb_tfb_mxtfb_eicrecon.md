@@ -113,21 +113,11 @@ Track monitoring disabled と出たら、その画面のデータには飛跡情
 
 実機担当者に送信停止を依頼する。全6面の送信終了を確認し、./status.sh で転送量と下流の処理が落ち着くまで待つ。
 
-Web コントローラーで Stop を1回押し、全台が Ready に戻るまで待つ。端末 B で MXCR MATCH が6面分出てから、LIVE MATCH と VERIFIED Run が出ることを確認する。MXCR MATCH は Sampler の受信量、両系統への転送量、MxcrSink の書き込み量、ファイルサイズの一致を示す。端末 A で次を実行する。
-
-```bash
-./status.sh
-```
-
-VERIFIED Run の番号と TFB END の failed=0、pending=0 を確認する。WITH DATA LOSS は欠番を検出した状態。failed は破棄、pending は停止時点で揃わなかった TF の件数。omitted は MXTFB が検出した欠番数。欠番数と Run 番号を記録し、完全なデータとして扱わない。6面のファイルサイズと EIC の保存先を記録する。EIC の receiver/reco.jsonl に解析結果がある。1つ目の URL で面どうしの相関を確認する。2つ目は数値を保存するための CSV ファイル。
-
-`http://DAQ_HOST:18084/beam.html`
-
-`http://DAQ_HOST:18084/tiles.csv`
+Web コントローラーで Stop を1回押す。MxcrSink がファイルを閉じて全台が Ready に戻るまで待つ。保存中は端末を閉じない。停止後のオフライン解析と件数照合は行わない。相関を見る場合は監視画面の Correlations を開く。
 
 ## 6　同じ構成で次の Run を始める
 
-ここで終了する場合は手順7へ進む。続ける場合は端末 A・B を開いたままにする。前の Run の画面を確認し、必要な結果を保存する。受信が空、照合エラー、または VERIFIED Run が出ない場合は次の Run を押さず、責任者に連絡する。
+終了する場合は手順7へ進む。続ける場合は端末 A・B を開いたままにする。
 
 全台が Ready で、Next が前回の番号より1増えたことを確認する。例として Run 53 の次は 54。Service と Instance を両方 all にして Run を1回押す。Init、Reset、端末での再起動は不要。EICrecon の切り替え中はもう一度押さない。端末 A で次を実行する。
 
@@ -139,7 +129,7 @@ Web で全台の Running と、端末 A で新しい Run 番号と plane 0～5 �
 
 ## 7　シフト終了時・構成変更時だけ一括終了する
 
-手順5で Stop を押し、照合と監視結果の記録を終えたら、端末 A で次を実行して Apptainer から DAQ PC の通常の端末に戻る。
+手順5で全台が Ready に戻ったら、端末 A で次を実行して Apptainer から DAQ PC の通常の端末に戻る。
 
 ```bash
 exit

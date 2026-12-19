@@ -9,7 +9,7 @@
 1. 展開後に `./container.sh ./build-raw04.sh` で転送専用の MosaixBridgeSampler04 と保存専用の MxcrSink04 を両方ビルドします。起動済みの構成は通常の終了操作を行ってから初期化し直します。
 2. Web で Sampler 6、MxcrSink 6、STFB 6、TFB 1、MXTFB 1 が揃うことを確認します。保存先は従来どおり data/00 ～ data/05 です。
 3. `./attach.sh MxcrSink` で保存ログを確認します。送信を終了し、転送と書き込みが落ち着いてから Stop を押します。
-4. 各面で受信量、両方の転送量、保存量、ファイルサイズが一致すると MXCR MATCH が表示されます。6件揃ったことと終了照合の結果を確認してから次の Run に進みます。
+4. 全台が Ready に戻ったら Next を確認し、Web で Run を押します。端末 A・B は開いたままにします。
 
 [実機04の TCP 18886 と firewalld の確認手順](docs/live04-firewalld.md)
 

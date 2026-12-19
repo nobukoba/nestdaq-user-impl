@@ -87,15 +87,17 @@ async def start(d, down, up, msg):
         a=folder(d/'art-dir') if art else None
         if not all_ready(d,art):
             raise ValueError('全台が Ready になってから操作してください。')
-        replay=read(d/'config').startswith('mosaix_')
+        config=read(d/'config')
+        replay=config.startswith('mosaix_')
+        live04=config=='live_stfb_tfb_mxtfb_eicrecon'
         store=base/'replay' if replay else base
         sink=store/'data'/'00'/f'run{n:06d}.dat'
         if art and sink.exists():
             raise ValueError('同名の保存ファイルがあります。Run 番号を確認してください。')
         if (r/'issued').exists():
-            if not (r/'verified').exists():
+            if not live04 and not (r/'verified').exists():
                 raise ValueError('前回の照合が完了していません。端末 B を確認してください。')
-            if n!=int(read(r/'run-number'))+1:
+            if not live04 and n!=int(read(r/'run-number'))+1:
                 raise ValueError('Next が前回の Run 番号 + 1 と一致しません。')
             if (r/'advance').exists():
                 raise ValueError('前回の監視切替が中断されています。再起動してください。')
@@ -130,10 +132,11 @@ async def start(d, down, up, msg):
         if not (r/'tracking').exists() or read(r/'mode')!=('replay' if replay else 'live'):
             raise ValueError('監視の起動モードを確認してください。')
         if (d/'replay-input').exists(): put(r/'replay-input',read(d/'replay-input'))
-        if (d/'six-planes').exists():
-            for name in ['MXTFB']+[f'MosaixSTFB_{i}' for i in range(6)]:
-                put(r/(name+'-offset'), (d/(name+'.log')).stat().st_size)
-        put(r/'tfb-offset',(d/'TimeFrameBuilder.log').stat().st_size)
+        if not live04:
+            if (d/'six-planes').exists():
+                for name in ['MXTFB']+[f'MosaixSTFB_{i}' for i in range(6)]:
+                    put(r/(name+'-offset'), (d/(name+'.log')).stat().st_size)
+            put(r/'tfb-offset',(d/'TimeFrameBuilder.log').stat().st_size)
         put(r/'daq-dir',d)
         put(d/f'monitor-{n:06d}.txt',str(r)+('\n'+str(a) if a else ''))
         (r/'issued').touch(exist_ok=False)

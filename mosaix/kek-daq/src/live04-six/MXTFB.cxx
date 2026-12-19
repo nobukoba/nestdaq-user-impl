@@ -1,3 +1,4 @@
+#include "RelativeWindows.h"
 #include "LiveWindows.h"
 #include <fairmq/runFairMQDevice.h>
 #include <fairmq/Device.h>
@@ -77,7 +78,7 @@ struct Decoder {
         check(pixel,"missing pixel");
     }
 
-    void body(Bytes p, size_t left, unsigned layer, uint64_t seq) {
+    void body(Bytes p, size_t left, unsigned layer, bool relative) {
         if (opening) {
             check(left>=48 && le16(p+10)<=left,"truncated MXCR header");
             auto size=le16(p+10);
@@ -89,8 +90,8 @@ struct Decoder {
             return;
         }
         live_windows::Starts starts;
-        starts.fill(origin[layer]);
-        if(live && width==12 && !afterGap) starts=live_windows::base(p,left,origin[layer],heartbeat,layer);
+        starts.fill(relative ? 0 : origin[layer]);
+        if(!relative && live && width==12 && !afterGap) starts=live_windows::base(p,left,origin[layer],heartbeat,layer);
         std::set<uint32_t> seen;
         Bytes prior[12][12]={};
         while (left) {
@@ -175,14 +176,17 @@ struct Decoder {
             const auto layer=fem==6 ? 5u : fem;  // Sixth physical input occupies logical L5.
             check(layer<6 && !used[layer],"bad FemID");
             used.set(layer);
-            check(!memcmp(h,"HRTBEAT",8) && le32(h+8)==len && le32(h+12)==16,"bad HBF");
+            check(!memcmp(h,"HRTBEAT",8) && le32(h+8)==len && le16(h+12)==16,"bad HBF");
+            const bool relative=le16(h+14)==live_windows::relative_type;
+            check(le16(h+14)==0 || (relative && width==live_windows::width04),
+                  "unsupported HBF type or window width");
             // A missing boundary can leave several triggers in one STF. Use only
             // the integration window ending at this frame's closing trigger.
             if(gap && live) {
                 check(le16(h+len-20)==2 && le32(h+len-16)==id,"missing closing trigger after gap");
                 origin[layer]=uint16_t(le16(h+len-18)-width);
             }
-            if(live || id!=51836) body(h+16,len-16,layer,seq);
+            if(live || id!=51836) body(h+16,len-16,layer,relative);
             total+=48+len;
         }
         check(total==le32(t+8),"TF length mismatch");
