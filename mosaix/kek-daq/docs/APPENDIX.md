@@ -294,7 +294,7 @@ Web の Auto increment at RUN-Stop で番号が進む。初期化だけでは進
 
 実機04専用の Sampler は /home/spadi/kobayash/opt/bin/MosaixBridgeSampler04。ソースは /home/spadi/kobayash/src/MosaixBridgeSampler04.cxx。再ビルドは spadi-devel-full 内で /home/spadi/kobayash/build-raw04.sh を実行する。
 
-実機04の ./eic.sh --live04 は Apptainer の opt/eic.sif から /home/spadi/eic/EICTelescopeOnlineAlignment/build/step1 を読み取り専用で参照する。TelescopeStreaming、MosaixParentAudit、MosaixSplitting、MosaixTracking、MosaixMonitoring の5プラグインを使用する。終了照合に必要な receiver/reco.jsonl は /home/spadi/kobayash/src/live04-reco/Live04Reco.so が作成する。分離試験では5面の13,000 TF、249,554ヒット、飛跡5本を確認した。実機入力での外部版の通し試験は未実施。
+実機04の ./eic.sh --live04（--live も同じ）は Apptainer の opt/eic.sif から /home/spadi/eic/EICTelescopeOnlineAlignment/build/step1 を読み取り専用で参照する。TelescopeStreaming、MosaixParentAudit、MosaixSplitting、MosaixTracking、MosaixMonitoring の5プラグインを使用する。終了照合に必要な receiver/reco.jsonl は /home/spadi/kobayash/src/live04-reco/Live04Reco.so が作成する。分離試験では5面の13,000 TF、249,554ヒット、飛跡5本を確認した。実機入力での外部版の通し試験は未実施。
 
 実機04～06と再生04は /home/spadi/kobayash/alignment/run60_mm.txt を使用する。Run 60 の Trigger ID 25001～31500 から求めた面ごとの平行移動量（mm）。回転補正は適用しない。実機05では EICrecon と ARTEMIS の飛跡・3Dタイル境界に同じ補正を適用する。再生05・06は別の入力データに合わせ、 src/artemis/offsets_mm.txt を使う。
 

@@ -38,7 +38,8 @@ if [[ "$config" == *eicrecon || "$config" == *artemis ]]; then
   r=$(cat "$RUN_DIR/current-eic")
   [[ $(cat "$r/mode") == "$mode" ]] || { echo "Restart EICrecon in $mode mode"; exit 2; }
   reference="$KOBAYASH_DIR/alignment/run60_mm.txt"
-  option=--live
+  option=--live04
+  if [[ $config == live_stfb_tfb_artemis ]]; then option=--live05; fi
   if [[ $mode == replay ]]; then option=""; fi
   if [[ $config == mosaix_stfb_tfb_artemis ]]; then
     reference="$KOBAYASH_DIR/src/artemis/offsets_mm.txt"

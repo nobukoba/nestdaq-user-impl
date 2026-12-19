@@ -26,6 +26,21 @@ if [[ $config == live_stfb_tfb_tlu ]]; then
   [[ $DAQ_BIND == 203.0.113.10 ]] || { echo "No loopback input configured for TLU"; exit 2; }
   echo "TLUSampler -> 203.0.113.11:24"
 fi
+# Check the requested monitor before writing topology into Valkey.
+case $config in
+ live_stfb_tfb_mxtfb_eicrecon|live_stfb_tfb_artemis)
+   expected=--live04
+   if [[ $config == live_stfb_tfb_artemis ]]; then expected=--live05; fi
+   r=$(cat "$RUN_DIR/current-eic" 2>/dev/null || true)
+   arg=$(cat "$r/live-arg" 2>/dev/null || true)
+   if [[ $arg != "$expected" && ! ( $expected == --live04 && $arg == --live-local ) ]]; then
+     echo "Monitor mismatch. Finish the previous session, then run ./eic.sh $expected in terminal B." >&2
+     exit 2
+   fi
+   if [[ $arg == --live04 && ! -s $r/external04 ]]; then echo "External EICrecon plugins not selected" >&2; exit 2; fi
+   echo "EICrecon monitor: $arg"
+   ;;
+esac
 ./topology.sh "$config"
 ./mq-param.sh "$config"
 exec ./run.sh "$config"

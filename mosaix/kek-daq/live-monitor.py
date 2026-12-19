@@ -32,6 +32,8 @@ def main():
         old = current.read_text() if current.exists() else ''
         env = dict(os.environ, MOSAIX_CYCLE_CHILD='1', MOSAIX_CYCLE_NUMBER=number)
         args = [script] if os.getenv('MOSAIX_MONITOR_MODE') == 'replay' else [script, '--live']
+        if role == 'eic' and os.getenv('MOSAIX_MONITOR_MODE') == 'live':
+            args = [script, os.environ['MOSAIX_EIC_LIVE_ARG']]
         child = subprocess.Popen(args, env=env, start_new_session=True,
                                  stdin=subprocess.DEVNULL)
         folder = None

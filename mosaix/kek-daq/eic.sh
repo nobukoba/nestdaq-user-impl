@@ -6,10 +6,10 @@ fi
 set -euo pipefail
 cd /home/spadi/kobayash
 case ${1:-} in
-  --live04) mode=live; export MOSAIX_EXTERNAL04=1;;
-  --live) mode=live;;
+  --live|--live04) mode=live; export MOSAIX_EIC_LIVE_ARG=--live04;;
+  --live05|--live-local) mode=live; export MOSAIX_EIC_LIVE_ARG="$1";;
   ""|--replay05) mode=replay;;
-  *) echo "Usage: $0 [--live04|--live|--replay05]"; exit 2;;
+  *) echo "Usage: $0 [--live04|--live|--live05|--live-local|--replay05]"; exit 2;;
 esac
 if [[ ${MOSAIX_CYCLE_CHILD:-0} != 1 ]]; then
   export MOSAIX_MONITOR_MODE="$mode"
@@ -18,7 +18,7 @@ if [[ ${MOSAIX_CYCLE_CHILD:-0} != 1 ]]; then
   exec python3 -B ./live-monitor.py eic
 fi
 extra_bind=""
-if [[ $mode == live && ${MOSAIX_EXTERNAL04:-0} == 1 ]]; then
+if [[ $mode == live && ${MOSAIX_EIC_LIVE_ARG:-} == --live04 ]]; then
   ext=/home/spadi/eic/EICTelescopeOnlineAlignment/build/step1
   addon="$PWD/src/live04-reco"
   for f in "$ext"/{TelescopeStreaming,MosaixParentAudit,MosaixSplitting,MosaixTracking,MosaixMonitoring,libTestbenchBarrelMetadata}.so "$ext/libTestbenchBarrelMetadata.components" "$addon/Live04Reco.so"; do
@@ -27,7 +27,10 @@ if [[ $mode == live && ${MOSAIX_EXTERNAL04:-0} == 1 ]]; then
   extra_bind=",$ext:/external04:ro,$addon:/live04-reco:ro"
   echo "Live 04 EICrecon plugins: $ext"
 fi
-for p in 5570 18084; do [[ -z "$(ss -Hltn "sport = :$p")" ]] || exit 2; done
+if [[ $mode == live && -z $extra_bind ]]; then echo "Local EICrecon plugins: $PWD/src/eic/build/daq-monitor"; fi
+for p in 5570 18084; do
+  [[ -z "$(ss -Hltn "sport = :$p")" ]] || { echo "BUSY $p. Existing monitor unchanged. Finish the current session before switching."; exit 2; }
+done
 mkdir -p "$PWD/run/monitor/$mode/eicrecon"
 r="$PWD/run/monitor/$mode/eicrecon/$(date +%F_%H-%M-%S)"
 mkdir -m 700 "$r"
@@ -43,6 +46,7 @@ if [[ -n ${MOSAIX_MONITOR_MODE:-} ]]; then
   touch "$r/tracking" "$r/kek-geometry"
 fi
 if [[ -n $extra_bind ]]; then echo "$ext" >"$r/external04"; fi
+if [[ $mode == live ]]; then echo "$MOSAIX_EIC_LIVE_ARG" > "$r/live-arg"; fi
 echo "$mode" >"$r/mode"
 if [[ -n ${MOSAIX_CYCLE_NUMBER:-} ]];then
   echo "$MOSAIX_CYCLE_NUMBER" >"$r/run-number"

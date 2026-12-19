@@ -38,7 +38,7 @@ cd /home/spadi/kobayash
 ./eic.sh --live04
 ```
 
-端末 B に Live 04 EICrecon plugins と /home/spadi/eic/EICTelescopeOnlineAlignment/build/step1 が表示されることを確認する。Run 60 XY offsets と Opened JEventSource が出たら端末 B は開いたままにする。次の Run への自動切替でも同じ版を使う。
+--live は --live04 と同じ外部版を起動する。端末 B に Live 04 EICrecon plugins と /home/spadi/eic/EICTelescopeOnlineAlignment/build/step1 が表示されることを確認する。Run 60 XY offsets と Opened JEventSource が出たら端末 B は開いたままにする。次の Run への自動切替でも同じ版を使う。
 
 監視担当者は KEK 内の別 PC（監視を許可されたネットワーク）か DAQ PC のブラウザで次を開く。端末 B は DAQ PC 上で動かしたままにする。収集前はヒット分布が空でよい。
 
@@ -99,7 +99,7 @@ TFB のログ画面で sources=5/5 と sent の増加を確認する。表示は
 
 18084 のタブで5面のヒット分布が更新されることを確認する。分布が変わらなければ、端末 A の ./status.sh と端末 B のエラーを確認する。
 
-Run 中に Correlations を押す。外部版（--live04）では L0 と L1～L4 の相関を X・Y 別に確認できる。L5 の Inactive は正常。L3 × L4 を含む全10組が必要なら、手順2の起動コマンドを ./eic.sh --live に替えて従来版を使う。
+Run 中に Correlations を押す。外部版（--live04）では L0 と L1～L4 の相関を X・Y 別に確認できる。L5 の Inactive は正常。L3 × L4 を含む全10組が必要なら、手順2の起動コマンドを ./eic.sh --live-local に替えて従来版を使う。
 
 Tracks を押し、Run ID と Resolved tracks（採用飛跡数）を確認する。外部版には飛跡数や残差の分布が表示される。直近32本の個別の飛跡図は従来版でのみ表示される。
 

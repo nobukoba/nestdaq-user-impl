@@ -37,7 +37,7 @@ DAQ PC でもう1つ端末 B を開き、次を実行する。Opened JEventSourc
 
 ```bash
 cd /home/spadi/kobayash
-./eic.sh --live
+./eic.sh --live05
 ```
 
 端末 B に「EICrecon: Run 60 XY offsets」と出たら、Run 60 の位置補正が選ばれている。端末 C でも「ARTEMIS: Run 60 XY offsets」を確認する。
