@@ -1,5 +1,5 @@
 """Host-side owner of one live monitor. The Web bridge requests a fresh
-process only after the previous run has been checked. Handles live and replay 04/05."""
+receiver on the next Web Run. Handles live and replay 04/05."""
 import os
 import signal
 import subprocess
@@ -38,8 +38,11 @@ def main():
                                  stdin=subprocess.DEVNULL)
         folder = None
         try:
-            while child.poll() is None:
+            while True:
                 time.sleep(.25)
+                status = child.poll()
+                if status is not None and (status or folder is None or not (folder/'advance').is_file()):
+                    raise SystemExit(f'{role} monitor exited. Stop and inspect the logs.')
                 if folder is None:
                     if not current.exists() or current.read_text() == old:
                         continue
@@ -49,11 +52,17 @@ def main():
                     number = (folder/'advance').read_text().strip()
                     if not number.isdecimal() or int(number) < 1:
                         raise ValueError('invalid requested Run')
+                    if role == 'eic' and (folder/'daq-dir').is_file() and not (folder/'tfb-offset').exists():
+                        daq = Path((folder/'daq-dir').read_text().strip())
+                        if (daq/'config').read_text().strip() in (
+                                'live_stfb_tfb_mxtfb_eicrecon', 'mosaix_stfb_tfb_mxtfb_eicrecon'):
+                            # Let EICrecon finish flushing before closing the old dashboard.
+                            if child.wait() != 0:
+                                raise SystemExit('EICrecon failed during Run transition')
                     break
-            else:
-                raise SystemExit(f'{role} monitor exited. Stop and inspect the logs.')
         finally:
-            stop_child(child)
+            if child.poll() is None:
+                stop_child(child)
         # Allow HTTP proxy and container sockets to close before relaunch.
         for _ in range(80):
             ports = (18084,5570) if role == 'eic' else (5957,19120)

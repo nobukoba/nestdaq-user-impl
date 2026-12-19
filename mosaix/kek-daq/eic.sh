@@ -121,14 +121,18 @@ exec eicrecon \
       -PMosaixMonitoring:snapshotRetentionSeconds=60 \
       "mosaix-mxtf-ack:tcp://127.0.0.1:5570"
 ' 2>&1 | tee "$r/receiver/eicrecon.log"
-# Live 04 keeps the last online view until the next Web Run.
-if [[ $mode == live && ( $MOSAIX_EIC_LIVE_ARG == --live04 || $MOSAIX_EIC_LIVE_ARG == --live-local ) ]]; then
-  wait "$web"
-  exit 0
-fi
-if [[ $mode == replay && -f "$r/replay-input" && $(cat "$r/replay-input") == "$PWD/data/00/run000085.mxcr" ]]; then
-  wait "$web"
-  exit 0
+# The EICrecon pipeline above has exited normally. Keep the last view until
+# the next explicit Web Run. Never scan the event files on the 04 transition.
+# Already-running legacy live controllers record tfb-offset and still wait
+# for the former verification path. Do not change their protocol mid-session.
+if [[ -s "$r/daq-dir" && ( $mode == replay || ! -f "$r/tfb-offset" ) ]]; then
+  case $(cat "$(cat "$r/daq-dir")/config") in
+    live_stfb_tfb_mxtfb_eicrecon|mosaix_stfb_tfb_mxtfb_eicrecon)
+      echo "EICrecon finished Run $(cat "$r/run-number"). Waiting for next Web Run."
+      while [[ ! -s "$r/advance" ]]; do sleep 0.5; done
+      exit 0
+      ;;
+  esac
 fi
 test -s "$r/receiver/eos.json"
 wc -l "$r/receiver/events.jsonl"
