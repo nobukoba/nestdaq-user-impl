@@ -122,7 +122,7 @@ Correlations で Adjacent と Window ±0 を選び、各面の対角線を確認
 
 Tracks を押し、Run ID と Resolved tracks（採用飛跡数）を確認する。飛跡が採用されると、橙の点が測定位置、緑の線が ACTS のフィット位置として X・Y 別に表示される。Pause を押すと画面を固定できる。直近32本から飛跡を選び、Resume で自動更新に戻す。0本の場合は飛跡図が空でよい。
 
-## 5　送信終了後に Web で Stop を押し、両方の結果を照合する
+## 5　送信終了後に Web で Stop を押し、保存とモニターの状態を確認する
 
 端末 A で ./status.sh を繰り返し、nc completed と guard TF 51836; accepted=9500 の両方を確認する。nc の送信終了後も RCNP の処理には時間がかかる。
 
@@ -148,8 +148,9 @@ read -rp "Next Run > " N && ./eicrecon-rcnp.sh replay "$N" 198.51.100.21 20570
 
 ## 7　シフト終了時・構成変更時に一括終了する
 
-手順5で Stop と照合を終え、端末 B の監視を終了した後、端末 A で以下を1行ずつ実行する。SHUTDOWN OK を確認する。
+手順5で Stop と結果の確認を終え、端末 B の監視を終了した後、端末 A で以下を1行ずつ実行する。SHUTDOWN OK を確認する。
 
 ```bash
 exit
 ./shutdown-daq.sh
+```
