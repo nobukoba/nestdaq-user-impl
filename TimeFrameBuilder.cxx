@@ -133,7 +133,7 @@ void TimeFrameBuilder::TFBSegmentCheck(std::vector<STFBuffer> &tfBuf)
     return;
 }
 
-void TimeFrameBuilder::StoreSuccessfulSegmentIDs(const std::vector<STFBuffer> &stfBuf)
+void TimeFrameBuilder::StoreSuccessfulSegmentIDs(std::vector<STFBuffer> &stfBuf)
 {
     fSuccessfulSegmentIDs.clear();
     fSuccessfulSegmentIDs.resize(0);
@@ -152,7 +152,7 @@ void TimeFrameBuilder::StoreSuccessfulSegmentIDs(const std::vector<STFBuffer> &s
     return;
 }
 
-std::vector<uint32_t> TimeFrameBuilder::CheckLostSegmentIDs(const std::vector<STFBuffer> &stfBuf)
+std::vector<uint32_t> TimeFrameBuilder::CheckLostSegmentIDs(std::vector<STFBuffer> &stfBuf)
 {
     std::vector<uint32_t> lostSegmentIds;
     std::vector<uint32_t> existedSegmentIds;
@@ -337,8 +337,13 @@ void TimeFrameBuilder::SendTimeFrame(
         fDirection = direction + 1;
         if (poller->CheckOutput(fOutputChannelName, direction)) {
             // output ready
+            const auto headerCopy = *reinterpret_cast<const TimeFrame::Header*>(outParts.At(0)->GetData());
             if (Send(outParts, fOutputChannelName, direction) > 0) {
                 ++fNumSend;
+                if (fNumSend<=32 || fNumSend%100==0)
+                    LOG(debug) << "TFB TX id=" << headerCopy.timeFrameId << " sources=" << headerCopy.numSource
+                               << "/" << fNumSource << " bytes=" << headerCopy.length << " sent=" << fNumSend;
+                LOG(debug4) << "TFB SENT id=" << headerCopy.timeFrameId << " n=" << fNumSend;
                 break;
             } else {
                 auto h = reinterpret_cast<TimeFrame::Header*>(outParts.At(0)->GetData());
@@ -410,6 +415,8 @@ bool TimeFrameBuilder::ConditionalRun()
         	CheckHBFDelimitor(inParts, stfId);
 	}
 
+        if (fNumSend<32 || (fNumSend+1)%100==0)
+            LOG(debug) << "TFB RX id=" << stfId << " FEM=" << stfHeader->femId << " parts=" << inParts.Size();
         if (fTFBuffer.find(stfId) == fTFBuffer.end()) {
             fTFBuffer[stfId].reserve(fNumSource);
         }
@@ -728,6 +735,7 @@ void TimeFrameBuilder::InitTask()
 //______________________________________________________________________________
 void TimeFrameBuilder::PostRun()
 {
+    LOG(info) << "TFB END sent=" << fNumSend << " failed=" << fNumFailedTFB << " pending=" << fTFBuffer.size();
     fTFBuffer.clear();
 
     int nrecv=0;

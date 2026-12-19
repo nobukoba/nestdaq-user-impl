@@ -1,0 +1,34 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Run 60 ｜ 6面飛跡の検証</title>
+<style>
+body{background:#f3f6f8;color:#162f42;font:16px/1.7 system-ui;margin:auto;max-width:960px;padding:4vw}small{color:#146965;font-weight:700;letter-spacing:.08em}section{background:white;padding:3%;margin:20px 0;border-radius:12px}h1,h2{line-height:1.35;margin:8px 0 16px}h2{font-size:21px}table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid #dce4e9;padding:7px}th{font-size:14px;background:#eef4f6}td:first-child,th:first-child{text-align:left}select{padding:7px;font-size:17px;color:#134c50}canvas{width:100%}.plots{display:grid;grid-template-columns:1fr 1fr}p{margin:10px 0}b{color:#006863}.wrap{overflow:auto} @media(max-width:600px){.plots{display:block}body{font-size:14px}}
+</style><small>RUN 60　/　MOSAIX　/　ARTEMIS</small>
+<h1>6面の位置補正と飛跡数</h1>
+<p>Trigger ID 25001～38000　｜　13,000 TF　｜　1,014,729 ヒット</p>
+<section><h2>検証用の後半は、どの補正でも15本</h2>
+<table><thead><tr><th>位置補正</th><th>前半</th><th>後半</th><th>合計</th></tr></thead><tbody id="counts"></tbody></table>
+<p>前半 25001～31500 で補正を推定し、後半 31501～38000 では固定。平行移動後の後半15本のうち、14本は従来と全く同じ6クラスタ。回転を加えても改善は見られない。</p></section>
+<section><h2>前半の面間相関</h2><label>面 A × 面 B　<select id="pair"></select></label>
+<p id="desc"></p><div class="plots"><canvas width="600" height="560"></canvas><canvas width="600" height="560"></canvas></div>
+<p>散布図は同一時間窓の全クラスタ対。横軸は面 A、縦軸は面 B。数値は既存の平行移動を適用する前の面内座標。r はピアソン相関係数。</p>
+<div class="wrap"><table id="lags"></table></div>
+<p>全15組で時間差 0 µs の対数が最大。隣の窓にも対があり、P0 基準の ±1 窓を維持した。対数には偶然の組み合わせも含む。</p></section>
+<section><h2>後半の5面による位置予測</h2><div class="wrap"><table><thead><tr><th>除外面</th><th>従来の一致数 / 予測数</th><th>平行移動後</th><th>従来の中央値</th><th>補正後</th></tr></thead><tbody id="loo"></tbody></table></div>
+<p>5面直線の最大残差が200 µm以内の候補を重複排除し、除外面の ±1 窓で最寄りのクラスタを探索。P0 を除く場合は P1 を時間基準とした。300 µm 以内を一致とし、一致分の距離の中央値を µm で示す。補正ごとに予測候補が異なるため、検出効率の絶対値には使えない。</p></section>
+<section><h2>解析条件</h2>
+<p>面順 P1、P0、P2、P3、P4、P5。距離は 0、49、106、260、318、374 mm。従来の hot9500.json を固定し、P5 の GTA 2・11 を除外。各半分を独立に処理した。</p>
+<p>前半の全6面同時計測から最大残差600 µm以内の重複しない候補を反復選択。直線からの2次元残差をロバスト最小二乗法で補正し、既存の位置と回転ゼロに弱い制約を置いた。最終反復は平行移動29候補、回転込み30候補。回転込みは参考値。</p>
+<p>最終判定は ARTEMIS と同じく5面・6面の最大残差200 µm、P5外挿差300 µm以内。時間幅、残差、外挿差の順で重複を排除。6面直線候補と EICrecon の Resolved tracks は別集計。</p></section>
+<script>
+const d=DATA_HERE,el=id=>document.getElementById(id),row=x=>'<tr>'+x.map(y=>'<td>'+y+'</td>').join('')+'</tr>';
+el('counts').innerHTML=d.counts.map(([a,b],i)=>row([['従来','平行移動','平行移動＋回転'][i],a,b,a+b])).join('');
+el('loo').innerHTML=d.loo.map(([a,b],i)=>row(['P'+i,a[1]+' / '+a[0],b[1]+' / '+b[0],a[2],b[2]])).join('');
+const menu=el('pair');d.pairs.forEach(([p,q],i)=>menu.add(new Option('P'+p+' × P'+q,i)));menu.value=12;
+function draw(){
+const [p,q,n,r,b]=d.pairs[menu.value];el('desc').textContent='同一窓 '+n[3]+' 対　｜　X の r = '+r[3][0]+'　｜　Y の r = '+r[3][1];
+el('lags').innerHTML=row(['B − A (µs)',-150,-100,-50,0,50,100,150])+row(['クラスタ対',...n])+row(['r (X)',...r.map(t=>t[0])])+row(['r (Y)',...r.map(t=>t[1])]);
+document.querySelectorAll('canvas').forEach((c,i)=>{
+let g=c.getContext('2d'),s=i?'Y':'X';g.clearRect(0,0,600,560);g.font='21px system-ui';g.fillStyle='#183b50';g.fillText('P'+q+'  '+s+' (mm)',60,29);g.fillText('P'+p+'  '+s+' (mm)',245,551);
+for(let v=-10;v<=10;v+=5){let x=300+19*v,y=270-19*v;g.strokeStyle='#d7e1e6';g.beginPath();g.moveTo(x,42);g.lineTo(x,498);g.moveTo(72,y);g.lineTo(528,y);g.stroke();g.fillText(v,x-10,522);g.fillText(v,26,y+7)}
+g.fillStyle=i?'#b95520a8':'#006c7ca8';for(let [a,b2] of b){g.beginPath();g.arc(300+19*a[i],270-19*b2[i],3,0,7);g.fill()}
+})}menu.onchange=draw;draw()
+</script></html>

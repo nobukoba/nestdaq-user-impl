@@ -1,0 +1,177 @@
+--- a/MxcrParser.h
++++ b/MxcrParser.h
+@@ -36,6 +36,7 @@
+ 
+     };
+ 
++    std::vector<uint8_t> header;
+     void Reset();
+ 
+     void Append(const void* data, std::size_t size);
+--- a/MxcrParser.cxx
++++ b/MxcrParser.cxx
+@@ -7,6 +7,7 @@
+ 
+ void MxcrParser::Reset()
+ {
++    header.clear();
+     buffer_.clear();
+     offset_ = 0;
+ 
+@@ -80,6 +81,9 @@
+ 
+     hasPayload_ = (flags_ & 0x1) != 0;
+ 
++    if (!hasPayload_ || ReadU32(p + 16) != headerSize_ - 48u)
++        throw std::runtime_error("Expected payload-mode MXCR with metadata");
++    header.assign(p, p + headerSize_);
+     offset_ += headerSize_;
+     headerParsed_ = true;
+ 
+--- a/MosaixSTFSplitter.h
++++ b/MosaixSTFSplitter.h
+@@ -37,55 +37,17 @@
+     {
+         using Type = MxcrParser::RecordType;
+ 
+-        if (record.type == Type::Trigger) {
+-
+-            const auto id = record.triggerIdRaw;
+-
+-            if (id == 0 || id != lastTriggerId_ + 1)
+-                throw std::runtime_error(
+-                    "Non-consecutive trigger ID");
+-
+-            if (hasFrame_) {
+-                completed_.push_back(
+-                    std::move(current_));
+-            }
+-
+-            current_ = Frame{};
+-            current_.id = id - 1;
+-            current_.startWindow =
+-                record.triggerWindowRaw;
+-
+-            lastTriggerId_ = id;
+-            hasFrame_ = true;
+-
+-            Append(current_, record);
+-        }
+-        else if (record.type == Type::Data) {
+-
+-            const uint16_t raw = record.dataWindowRaw;
+-
+-            if (hasDataWindow_) {
+-                const uint32_t diff =
+-                    (uint32_t(raw) + 65536u
+-                     - lastDataWindow_) % 65536u;
+-
+-                if (diff >= 32768u) {
+-                    ++backwardData_;
+-                    return;
+-                }
+-            }
+-
+-            lastDataWindow_ = raw;
+-            hasDataWindow_ = true;
+-
+-            if (!hasFrame_) {
+-                ++preTriggerData_;
+-                return;
+-            }
+-
+-            // Assign DATA by arrival order.
+-            Append(current_, record);
+-        }
++        // Keep every raw byte. Each TRIGGER closes the preceding interval.
++        Append(current_, record);
++        if (record.type != Type::Trigger) return;
++        const auto id = record.triggerIdRaw;
++        if (hasFrame_ && id != lastTriggerId_ + 1u)
++            throw std::runtime_error("Non-consecutive trigger ID");
++        current_.id = id;
++        completed_.push_back(std::move(current_));
++        current_ = Frame{};
++        lastTriggerId_ = id;
++        hasFrame_ = true;
+     }
+ 
+     bool NextFrame(Frame& frame)
+@@ -110,14 +72,12 @@
+ 
+     size_t PendingData() const
+     {
+-        return hasFrame_
+-            ? current_.recordCount - 1
+-            : 0;
++        return current_.recordCount;
+     }
+ 
+     size_t OpenFrames() const
+     {
+-        return hasFrame_ ? 1 : 0;
++        return !current_.payload.empty();
+     }
+ 
+ private:
+--- a/MosaixSTFBuilder.cxx
++++ b/MosaixSTFBuilder.cxx
+@@ -335,13 +335,17 @@
+                 header.femId = fFEMId;
+                 header.numMessages = 1;
+ 
++                if (!fMxcrStfGenerated) {
++                    const auto& prefix = fMxcrParser.header;
++                    frame.payload.insert(frame.payload.begin(), prefix.begin(), prefix.end());
++                }
+                 if (frame.payload.size() >
+-                    UINT32_MAX - sizeof(header)) {
++                    UINT32_MAX - sizeof(header) - sizeof(HBFHeader)) {
+                     throw std::runtime_error("STF too large");
+                 }
+ 
+                 header.length =
+-                    sizeof(header) + frame.payload.size();
++                    sizeof(header) + sizeof(HBFHeader) + frame.payload.size();
+ 
+                 struct timeval now{};
+                 gettimeofday(&now, nullptr);
+@@ -355,13 +359,13 @@
+                     &header,
+                     sizeof(header));
+ 
+-                auto dataMsg =
+-                    NewMessage(frame.payload.size());
+-
+-                std::memcpy(
+-                    dataMsg->GetData(),
+-                    frame.payload.data(),
+-                    frame.payload.size());
++                HBFHeader hbf{};
++                hbf.hLength = sizeof(hbf);
++                hbf.length = sizeof(hbf) + frame.payload.size();
++                auto dataMsg = NewMessage(hbf.length);
++                auto dst = static_cast<uint8_t*>(dataMsg->GetData());
++                std::memcpy(dst, &hbf, sizeof(hbf));
++                std::memcpy(dst + sizeof(hbf), frame.payload.data(), frame.payload.size());
+ 
+                 ++fMxcrStfGenerated;
+                 fMxcrStfGeneratedBytes += header.length;
+@@ -487,7 +491,7 @@
+ 
+         unsigned int err_count = 0;
+ 	
+-        while (Send(parts, fOutputChannelName, direction, 0) < 0) {
++        while (Send(parts, fOutputChannelName, direction, 100) < 0) {
+             // timeout
+             if (NewStatePending()) {
+                 LOG(info) << "Device is not RUNNING";
+@@ -607,7 +611,7 @@
+     LOG(info) << "Generated STF bytes: " << fMxcrStfGeneratedBytes;
+     LOG(info) << "Pre-trigger DATA: " << fMxcrSplitter.PreTriggerData();
+     LOG(info) << "Backward DATA dropped: " << fMxcrSplitter.BackwardData();
+-    LOG(info) << "Pending DATA: " << fMxcrSplitter.PendingData();
++    LOG(info) << "Pending records: " << fMxcrSplitter.PendingData();
+     LOG(info) << "Open STF: " << fMxcrSplitter.OpenFrames();
+     LOG(info) << "===== MXCR Run Summary =====";
+     LOG(info) << "Received Bytes: " << fMxcrReceivedBytes;

@@ -1,0 +1,77 @@
+<!doctype html><html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOSAIX | 3D tracks</title>
+<style>
+*{box-sizing:border-box}body{background:#091320;color:#e2f1ff;font:14px system-ui;margin:0 auto;max-width:1600px;padding:16px}header,section{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header{justify-content:space-between}h1{font-size:21px;margin:0}a,b{color:#64e6ce}small,p{color:#a7bfd4;line-height:1.65}canvas{width:100%;height:clamp(235px,52vh,760px);touch-action:none;cursor:grab;background:radial-gradient(ellipse,#142b43,#0a1625);border:1px solid #263c51;border-radius:10px;margin:12px 0}button,select{background:#152a41;color:inherit;border:1px solid #395772;border-radius:6px;font:inherit;padding:7px;cursor:pointer}button:hover{border-color:#64e6ce}#summary{font-variant-numeric:tabular-nums;margin:10px 0}input{accent-color:#61e9d1;min-width:80px;flex:1}#info{color:#ffd176;margin:10px 0}footer{border-top:1px solid #263c51;padding-top:8px}
+</style>
+<header><h1>MOSAIX　3D 飛跡候補</h1><a href="/tracks/planes.html">6面の分布 ↗</a></header>
+<div id="summary">ARTEMIS に接続中</div>
+<section><select id="range"><option value="all">全区間</option><option value="test">後半・検証用</option><option value="train">前半・位置補正用</option></select>
+<select id="amount"><option value="50">直近50本</option><option value="1">選択した1本</option><option value="9999">全候補</option></select>
+<button id="reset">斜視</button><button id="side">Z–Y</button><button id="topview">Z–X</button></section>
+<canvas id="scene" aria-label="6面の3次元配置、クラスタ重心と直線フィット"></canvas>
+<section><button id="prev">◀</button><input type="range" min="0" value="0" id="pick" aria-label="飛跡候補"><button id="next">▶</button><button id="live">最新を追尾</button></section>
+<div id="info"></div>
+<footer><small>ドラッグで回転・ホイールで拡大縮小　<span style="color:#ffd176">● 選択中の重心と直線</span>　<b>他の候補</b><br>
+暫定配置・横方向を拡大表示　｜　Z = 0, 49, 106, 260, 318, 374 mm<br>
+6面直線フィット・±1窓・最大残差 ≤ 200 µm・P5 外挿差 ≤ 300 µm<br>
+同一ランの高頻度画素と P5 の GTA 2・11 を除外。EICrecon とは独立したオンライン推定。</small></footer>
+<script>
+const $=id=>document.getElementById(id), c=$('scene'),g=c.getContext('2d'), pick=$('pick');
+let d,tracks=[],follow=true,az=.55,el=.22,zoom=1,drag=null;
+function filter(){
+ if(!d)return;
+ const mode=$('range').value;
+ tracks=d.tracks.filter(t=>mode==='all'||(t[0]>=47086)===(mode==='test'));
+ pick.max=Math.max(0,tracks.length-1);if(follow)pick.value=pick.max;
+ const n=d.tracks.filter(t=>t[0]>=47086).length;
+ $('summary').textContent=(d.tf===9500?'Complete':'Receiving')+'  ·  TF '+d.tf+' / 9500　候補 '+d.tracks.length+' 本（前半 '+(d.tracks.length-n)+' ／ 後半 '+n+'）';
+ draw()
+}
+function draw(){
+ if(!d)return;
+ const w=c.clientWidth,h=c.clientHeight,r=devicePixelRatio;
+ c.width=w*r;c.height=h*r;g.scale(r,r);
+ const s=zoom*Math.min(w/113,h/48), a=Math.sin(az),b=Math.cos(az),e=Math.sin(el),f=Math.cos(el);
+ function project(i,[x,y]){
+   const z=(d.z[i]-187)*.19;
+   return [w/2+s*(b*z+a*x),h/2-s*(f*y+e*(a*z-b*x))]
+ }
+ function path(pts,color,width,fill){
+   g.beginPath();pts.forEach(p=>g.lineTo(...p));g.strokeStyle=color;g.lineWidth=width;
+   if(fill){g.closePath();g.fillStyle=fill;g.fill()}g.stroke()
+ }
+ g.textAlign='center';g.font='bold 12px system-ui';
+ d.order.forEach((p,i)=>{
+   const P=(x,y)=>project(i,[x,y]);
+   path([P(-10.73,-9.31),P(10.73,-9.31),P(10.73,9.31),P(-10.73,9.31)],'#719bb9',1,'#89caff13');
+   for(let j=-2;j<=2;j++)path([P(j*3.58,-9.31),P(j*3.58,9.31)],'#80b5dc55',.65);
+   path([P(-10.73,0),P(10.73,0)],'#80b5dc66',.7);
+   g.fillStyle='#c5e5ff';let [x,y]=P(0,9.31);g.fillText('P'+p,x,y-12)
+ });
+ const idx=+pick.value, count=+$('amount').value, selected=tracks[idx];
+ function line(t,active){
+   const color=active?'#ffca62':'#62e9dd66';
+   path([project(0,t[4][0]),project(5,t[4][1])],color,active?2.2:1);
+   g.fillStyle=color;t[3].forEach((point,i)=>{g.beginPath();g.arc(...project(i,point),active?4:1.6,0,7);g.fill()})
+ }
+ const end=count===9999?tracks.length:idx+1;
+ for(let i=Math.max(0,end-count);i<end;i++)if(i!==idx)line(tracks[i],false);
+ if(selected)line(selected,true);
+ $('info').textContent=selected?(idx+1)+' / '+tracks.length+'　ID '+selected[0]+'　窓 '+selected[1]+'　最大残差 '+selected[2]+' µm':'この区間の候補はまだありません'
+}
+function view(a,e){az=a;el=e;zoom=1;draw()}
+$('reset').onclick=()=>view(.55,.22);$('side').onclick=()=>view(0,0);$('topview').onclick=()=>view(0,-Math.PI/2);
+$('range').onchange=$('live').onclick=()=>{follow=true;filter()};$('amount').onchange=draw;
+pick.oninput=()=>{follow=false;draw()};$('prev').onclick=()=>{pick.stepDown();pick.oninput()};$('next').onclick=()=>{pick.stepUp();pick.oninput()};
+c.onpointerdown=ev=>{drag=[ev.clientX,ev.clientY,az,el];c.setPointerCapture(ev.pointerId)};
+c.onpointermove=ev=>{if(drag){az=drag[2]+(ev.clientX-drag[0])*.008;el=drag[3]+(ev.clientY-drag[1])*.008;draw()}};
+c.onlostpointercapture=()=>drag=null;c.onwheel=ev=>{ev.preventDefault();zoom=Math.max(.5,Math.min(4,zoom*Math.exp(-ev.deltaY*.001)));draw()};
+window.onresize=draw;
+async function refresh(){
+ try{const resp=await fetch('/tracks/data.json?t='+Date.now(),{cache:'no-store'});if(!resp.ok)throw Error();d=await resp.json();filter();if(d.tf===9500)return}
+ catch(err){$('summary').textContent='接続待ち・再試行中'}
+ setTimeout(refresh,1000)
+}
+refresh()
+</script></html>

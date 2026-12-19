@@ -1,5 +1,7 @@
 # nestdaq-user-impl
 
+[MOSAIX KEK PF-AR 2026-12 — 実機 01～07・再生 01～06 の導入と運用](mosaix/kek-daq/README.md)
+
 
 User implementation for	nestdaq	framework.
 Process	including so called Sampler, Sink, Filter etc are prepared.

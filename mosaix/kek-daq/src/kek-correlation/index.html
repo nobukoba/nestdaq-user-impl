@@ -1,0 +1,137 @@
+<!doctype html><html lang=ja><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>MOSAIX · EICrecon Replay</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px 4%;max-width:1290px;background:#09131e;color:#e7f3ff;font:14px system-ui;font-variant-numeric:tabular-nums}header,article,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}h1{margin:0;font-size:24px;letter-spacing:.03em}small,footer,p{font-size:12px;color:#96afc6}em{font-style:normal;color:#57e0c2}#phase{border:1px solid #32615d;color:#66e9c9;border-radius:25px;padding:6px 14px}article{margin:18px 0;background:#122537;padding:13px 22px;border-radius:10px}strong{font-size:26px;display:block}main{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}section{background:#102132;border:1px solid #21384d;border-radius:10px;padding:10px 15px}b{font-size:17px}canvas{width:100%;height:clamp(125px,22vh,280px);display:block;image-rendering:pixelated;margin:10px auto 3px}nav{margin:14px 0}input{flex:1;accent-color:#50dfc7;min-width:100px}button,select{background:#1a344b;border:1px solid #34516c;padding:7px 12px;border-radius:6px;color:white;cursor:pointer}button:hover{border-color:#50dfc7}#play{background:#60e1c8;color:#0c202a;font-weight:bold}i{display:inline-block;width:105px;height:9px;background:linear-gradient(90deg,#091523,#215bb0,#1bc7db,#94eb9e,#ffdc66,#ff7643)}@media(max-width:760px){main{grid-template-columns:repeat(2,1fr)}body{padding:12px}strong{font-size:20px}}@media(max-width:560px){body{padding:8px;font-size:11px}h1{font-size:18px}small,p,footer{font-size:10px}article{margin:8px 0;padding:6px;gap:4px}strong{font-size:15px}nav,header{gap:5px}nav{margin:8px 0}button,select{padding:5px;font-size:11px}main{gap:6px}section{padding:5px}b{font-size:13px}canvas{height:auto;aspect-ratio:1.65;margin:4px 0}footer{gap:1px}input{min-width:45px}#phase{padding:4px 8px}}@media(max-width:350px){main{grid-template-columns:1fr}}
+#plots{display:grid;grid-template-columns:1fr 1fr;gap:10px}#plots canvas{aspect-ratio:1;height:auto;width:100%;margin:0}.box{display:grid;grid-template-columns:16px 1fr;align-items:center;margin:9px 0}.vert{writing-mode:vertical-rl;transform:rotate(180deg);color:#86bed4;text-align:center;font-size:11px}.sel{color:#60e1c8;border-color:#60e1c8}.filters,.stats{padding:8px 0}.stats{font-size:16px;font-weight:600}#mask{min-width:0;vertical-align:middle}#plots section{min-width:0}#plots footer{margin-left:16px}#plots{max-width:1020px;margin:auto}@media(max-width:560px){#plots{gap:5px}.stats{font-size:13px}.vert{font-size:9px}.filters{padding:0}.box{grid-template-columns:12px 1fr}#plots footer{margin-left:10px}}
+</style>
+<header><div><h1>MOSAIX <em>/</em> EICrecon</h1><small>BEAM TEST　·　RUN_LABEL</small></div><span id="phase">接続中</span></header>
+<article><div><small>累積 Timeslice</small><strong id="tf">0</strong></div><div><small>累積 TrackerHit</small><strong id="total">0</strong></div><div><small>公称収録時間</small><strong id="time">0 s</strong></div><div><small>表示面数</small><strong>6</strong></div></article>
+<header><div><button id="cor">面間相関</button> <button id="map">6面ヒット分布</button></div><small>0　<i></i>　各図の最大値（対数）</small></header>
+<nav><button id="play">再生</button><button id="reset">先頭</button><input type=range min=0 max=0 value=0 id="seek" aria-label="Timeslice"><select id="speed"><option value="120">120 TF/s</option><option value="400" selected>400 TF/s</option><option value="1600">1600 TF/s</option></select><button id="latest">最新へ</button></nav>
+<div id="panel">
+<header class="filters">
+<select id="coords" aria-label="座標系"><option>面内 X・Y</option><option>全体 X・Y・Z</option></select>
+<label>面 A × B <select id="pair" aria-label="面ペア"></select></label>
+<label>B の時間差 <select id="lag" aria-label="時間差"></select></label>
+<select id="kind" aria-label="ヒット選択"><option>全組合せ</option><option>両面各1ヒット</option></select>
+<label><input type="checkbox" id="mask" checked>高頻度画素を除外</label>
+</header>
+<header class="stats"><span id="win"></span><em id="count"></em></header>
+<div id="plots"></div>
+<p id="coordnote"></p><p id="info"></p><p>各図は横軸が面 A、縦軸が面 B（上が正）。面内と全体 Y・Z は 0.25 mm 角。時間差は B の窓 − A の窓。正なら B が後です。1窓は 50 µs で、TF 境界をまたいで集計します。</p>
+<p>全期間で100回以上の画素HOT_COUNT 個を除外対象としています。選択した画素条件を適用した後でヒットを組み合わせます。ヒット対は同一粒子と確定したものではありません。</p>
+</div>
+<div id="maps" hidden>
+<main></main>
+<p>横軸 Y（−14 ～ +14 mm）　縦軸 Z（−11 ～ +11 mm、上が正）　各面の数値は累積ヒット数。再生速度は表示用です。</p>
+</div><footer>TrackerHitReconstruction · MosaixParentAudit 出力の独自表示　／　物理イベント・飛跡数は未確定</footer>
+<script>
+const embedded=""
+const beam=[199,150,256,410,468,524];const $=x=>document.getElementById(x), fmt=x=>x.toLocaleString('en-US'),frames=[],bins=[],layers=[],color=[[9,21,35],[33,91,176],[27,199,219],[148,235,158],[255,220,102],[255,118,67]]
+let pos=0,bytes=0,follow=true,playing=false,prev=0,phase=''
+for(let i=0;i<6;i++){
+let s=document.createElement('section');s.innerHTML='<header><em>PLANE 0'+i+'</em><b id="n'+i+'">0</b></header><canvas width="112" height="88"></canvas><footer><span>−14</span><span id="m'+i+'"></span><span>+14</span></footer>';document.querySelector('main').append(s)
+bins.push(new Uint32Array(9856));layers.push(s.querySelector('canvas').getContext('2d'))
+}
+const pair=$('pair'),lag=$('lag'),mask=$('mask'),kind=$('kind')
+for(let a=0;a<6;a++)for(let b=a+1;b<6;b++)pair.add(new Option(a+' × '+b,''+a+b))
+pair.value='02'
+for(let d=-3;d<=3;d++)lag.add(new Option((d>0?'+':'')+(50*d)+' µs',d))
+lag.value='0'
+let done=0,nn=0,nw=0,plots=[],corr=true
+function axes(){
+ plots=[];$('plots').replaceChildren()
+ const global=$('coords').selectedIndex===1
+ $('plots').style.gridTemplateColumns=global?'repeat(auto-fit,minmax(min(220px,100%),1fr))':'1fr 1fr'
+ for(const axis of (global?['X','Y','Z']:['X','Y'])){
+ const fixed=global&&axis==='X',size=fixed?16:((global?axis==='Y':axis==='X')?112:88),r=size/8,s=document.createElement('section')
+ const lo=fixed?'137.5':'−'+r,hi=fixed?'537.5':'+'+r
+ s.innerHTML='<header><b>'+axis+' vs '+axis+'</b><small id="max'+axis+'"></small></header><div class="box"><div class="vert" id="v'+axis+'"></div><canvas width="'+size+'" height="'+size+'"></canvas></div><footer><span>'+lo+'</span><em id="h'+axis+'"></em><span>'+hi+'</span></footer>'
+ $('plots').append(s);plots.push({axis,size,ctx:s.querySelector('canvas').getContext('2d'),arr:new Uint32Array(size*size)})
+}
+ }
+axes()
+$('coords').onchange=()=>{axes();clearCorr();calc(pos)}
+function clearCorr(){done=nn=nw=0;for(const p of plots)p.arr.fill(0)}
+function calc(n){
+ if(n<done)clearCorr()
+ const global=$('coords').selectedIndex===1
+ const [A,B]=pair.value.split('').map(Number),d=+lag.value,skip=mask.checked,single=kind.selectedIndex===1
+ const left=Array.from({length:16},()=>[]),right=Array.from({length:16},()=>[])
+ for(let i=Math.max(0,done-1);i<n;i++){
+  const f=frames[i]
+  for(let w=0;w<12;w++){left[(i*12+w)%16].length=0;right[(i*12+w)%16].length=0}
+  for(let j=0;j<f.length;j+=2){
+   const hit=f[j],tag=f[j+1],l=Math.floor(hit/9856)
+   if(skip&&(tag&16))continue
+   const k=(i*12+(tag&15))%16
+   if(l===A)left[k].push(hit%9856)
+   if(l===B)right[k].push(hit%9856)
+  }
+  if(i<done)continue
+  for(let w=0;w<12;w++){
+   const t=i*12+w
+   if(t<Math.abs(d))continue
+   const aa=left[(t-Math.max(d,0))%16],bb=right[(t+Math.min(d,0))%16]
+   if(!aa.length||!bb.length||single&&(aa.length!==1||bb.length!==1))continue
+   nw++;nn+=aa.length*bb.length
+   for(const a of aa)for(const b of bb){
+    if(global){
+     plots[0].arr[(15-Math.floor((beam[B]-137.5)/25))*16+Math.floor((beam[A]-137.5)/25)]++
+     plots[1].arr[(111-b%112)*112+a%112]++
+     plots[2].arr[(87-Math.floor(b/112))*88+Math.floor(a/112)]++
+    }else{
+     plots[0].arr[(111-b%112)*112+a%112]++
+     plots[1].arr[(87-Math.floor(b/112))*88+Math.floor(a/112)]++
+    }
+   }
+  }
+ }
+ done=n
+ $('coordnote').textContent=global?'全体 X は面ごとに固定。X vs X は ('+(beam[A])+', '+(beam[B])+') mm の1点に集約します（25 mm 角）。':'面内座標　X = 全体 Y、Y = 全体 Z（ARTEMIS 相対補正）'
+ $('win').textContent='該当窓 '+fmt(nw)
+ $('count').textContent=fmt(nn)+' ヒット対'
+ $('info').textContent='面 '+A+' と 面 '+B+'　／　'+lag.selectedOptions[0].text+'　／　'+(skip?'高頻度画素を除外':'全画素')
+ for(const {axis,size,arr,ctx} of plots){
+  const peak=Math.max(...arr),im=ctx.createImageData(size,size)
+  $('max'+axis).textContent='最大 '+fmt(peak)+' / bin'
+  $('v'+axis).textContent='面 '+B+' · '+axis+' (mm)'
+  $('h'+axis).textContent='面 '+A+' · '+axis+' (mm)'
+  arr.forEach((v,j)=>{
+   let t=v?Math.min(4.999,1.5+3.5*Math.log(v)/Math.log(Math.max(2,peak))):0,k=Math.floor(t)
+   for(let c=0;c<3;c++)im.data[4*j+c]=color[k][c]+(t-k)*(color[k+1][c]-color[k][c])
+   im.data[4*j+3]=255
+  })
+  ctx.putImageData(im,0,0)
+ }
+}
+function view(c){
+ corr=c;$('panel').hidden=!c;$('maps').hidden=c
+ $('cor').classList.toggle('sel',c);$('map').classList.toggle('sel',!c)
+ if(c)calc(pos)
+}
+for(const c of [pair,lag,kind,mask])c.onchange=()=>{clearCorr();calc(pos)}
+$('cor').onclick=()=>view(true);$('map').onclick=()=>view(false);view(true)
+
+function draw(n){
+if(corr)calc(n)
+if(n<pos){bins.forEach(a=>a.fill(0));pos=0}
+while(pos<n){const f=frames[pos++];for(let j=0;j<f.length;j+=2){const v=f[j];bins[Math.floor(v/9856)][v%9856]++}}
+let total=0
+bins.forEach((a,l)=>{
+let max=0,sum=0;for(const v of a){max=Math.max(max,v);sum+=v}total+=sum
+$('n'+l).textContent=fmt(sum);$('m'+l).textContent='最大 '+fmt(max)+' / bin'
+let ctx=layers[l],im=ctx.createImageData(112,88)
+a.forEach((v,j)=>{let t=v?Math.min(4.999,1+4*Math.log(v)/Math.log(Math.max(2,max))):0,k=Math.floor(t),idx=4*((87-Math.floor(j/112))*112+j%112)
+for(let c=0;c<3;c++)im.data[idx+c]=color[k][c]+(t-k)*(color[k+1][c]-color[k][c])
+im.data[idx+3]=255})
+ctx.putImageData(im,0,0)
+})
+$('tf').textContent=fmt(pos)+' / FRAME_COUNT';$('total').textContent=fmt(total);$('time').textContent=(pos*.0006).toFixed(3)+' s';$('seek').value=pos
+$('phase').textContent=playing?'表示再生中':follow?phase:'表示停止中';$('play').textContent=playing?'一時停止':'再生'
+}
+function add(a){
+for(let i=0;i<a.length;){let n=2*a[i++];frames.push(a.subarray(i,i+n));i+=n}
+bytes+=a.byteLength;$('seek').max=frames.length;draw(follow?frames.length:pos)
+}
+if(embedded){phase='保存済み · RUN_LABEL';add(new Uint16Array(Uint8Array.from(atob(embedded),c=>c.charCodeAt(0)).buffer))}else{draw(0);$("phase").textContent="render.py で HTML を生成してください"}
+</script></html>

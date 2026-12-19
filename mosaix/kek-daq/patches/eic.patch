@@ -1,0 +1,389 @@
+diff --git a/localDetEICrecon/experimental/telescope/monitoring/MosaixMonitoring.cc b/localDetEICrecon/experimental/telescope/monitoring/MosaixMonitoring.cc
+index a216f8a..2d4ab4d 100644
+--- a/localDetEICrecon/experimental/telescope/monitoring/MosaixMonitoring.cc
++++ b/localDetEICrecon/experimental/telescope/monitoring/MosaixMonitoring.cc
+@@ -106,14 +106,15 @@ public:
+       maps[layer] = histogram<TH2D>(("hit_xy_l" + id).c_str(), ("Layer " + id +
+           ";Monitoring X [mm];Monitoring Y [mm]").c_str(),
+           cfg.xBins, cfg.xMin, cfg.xMax, cfg.yBins, cfg.yMin, cfg.yMax);
+-      if (layer == cfg.reference) continue;
+-      const auto suffix = "_ref" + std::to_string(cfg.reference) + "_l" + id;
+-      xx[layer] = histogram<TH2D>(("corr_x" + suffix).c_str(),
++      for (unsigned first=0;first<layer;++first) {
++      const auto suffix = "_ref" + std::to_string(first) + "_l" + id;
++      xx[first][layer] = histogram<TH2D>(("corr_x" + suffix).c_str(),
+           "Overlapping windows;Reference X [mm];Layer X [mm]",
+           cfg.xBins, cfg.xMin, cfg.xMax, cfg.xBins, cfg.xMin, cfg.xMax);
+-      yy[layer] = histogram<TH2D>(("corr_y" + suffix).c_str(),
++      yy[first][layer] = histogram<TH2D>(("corr_y" + suffix).c_str(),
+           "Overlapping windows;Reference Y [mm];Layer Y [mm]",
+           cfg.yBins, cfg.yMin, cfg.yMax, cfg.yBins, cfg.yMin, cfg.yMax);
++      }
+     }
+   }
+ 
+@@ -214,7 +215,8 @@ public:
+         if (counts[layer][category])
+           layerQuality->Fill(layer + .5, category + .5, counts[layer][category]);
+       for (const auto& hit : hits[layer]) maps[layer]->Fill(hit.x, hit.y);
+-      if (layer != cfg.reference) correlate(layer, hits[cfg.reference], hits[layer]);
++      for (unsigned first=0;first<layer;++first)
++        if (!hits[first].empty() && !hits[layer].empty()) correlate(first,layer,hits[first],hits[layer]);
+     }
+   }
+ 
+@@ -248,7 +250,7 @@ private:
+     visit(*layerQuality);
+     for (unsigned layer = 0; layer < layers; ++layer) {
+       visit(*maps[layer]);
+-      if (layer != cfg.reference) { visit(*xx[layer]); visit(*yy[layer]); }
++      for (unsigned first=0;first<layer;++first) { visit(*xx[first][layer]); visit(*yy[first][layer]); }
+     }
+   }
+ 
+@@ -260,6 +262,7 @@ private:
+     if (totals.revision == previous) return copy;
+     copy.revision = totals.revision;
+     copy.tracks = totals.tracks;
++    copy.recent = totals.recent;
+     copy.captured = std::chrono::system_clock::now();
+     copy.timeframes = totals.timeframes;
+     copy.activeLayerMask = totals.activeLayerMask;
+@@ -274,7 +277,7 @@ private:
+     return copy;
+   }
+ 
+-  void correlate(unsigned layer, const std::vector<Hit>& reference, const std::vector<Hit>& other) {
++  void correlate(unsigned first,unsigned layer, const std::vector<Hit>& reference, const std::vector<Hit>& other) {
+     // Visit starts in order and retain only intervals that still overlap the
+     // current start. An endpoint touching a start has no overlap.
+     std::vector<std::pair<unsigned, const Hit*>> ordered;
+@@ -290,8 +293,8 @@ private:
+       for (const auto& [end, match] : opposite) {
+         const Hit& ref = side == 0 ? *hit : *match;
+         const Hit& target = side == 0 ? *match : *hit;
+-        xx[layer]->Fill(ref.x, target.x);
+-        yy[layer]->Fill(ref.y, target.y);
++        xx[first][layer]->Fill(ref.x, target.x);
++        yy[first][layer]->Fill(ref.y, target.y);
+       }
+       active[side].emplace(hit->time->end, hit);
+     }
+@@ -301,7 +304,8 @@ private:
+   std::shared_ptr<mosaix::monitoring::MonitoringState> data;
+   std::unique_ptr<TH1D> quality;
+   std::unique_ptr<TH2D> layerQuality;
+-  std::array<std::unique_ptr<TH2D>, layers> maps, xx, yy;
++  std::array<std::unique_ptr<TH2D>, layers> maps;
++  std::array<std::array<std::unique_ptr<TH2D>, layers>, layers> xx, yy;
+   // Destroy first, so the capture callback cannot outlive any of its inputs.
+   std::jthread writer;
+ };
+diff --git a/localDetEICrecon/experimental/telescope/monitoring/SnapshotWriter.cc b/localDetEICrecon/experimental/telescope/monitoring/SnapshotWriter.cc
+index 965e64a..31e1fe7 100644
+--- a/localDetEICrecon/experimental/telescope/monitoring/SnapshotWriter.cc
++++ b/localDetEICrecon/experimental/telescope/monitoring/SnapshotWriter.cc
+@@ -58,7 +58,11 @@ void publish(const fs::path& directory, const fs::path& target, const Snapshot&
+                 {"captured_unix_ms", millis}, {"run_id", cfg.runId},
+                 {"timeframes", data.timeframes}, {"reference_layer", reference},
+                 {"active_layer_mask", data.activeLayerMask}, {"alignment_versions", data.versions}};
+-  if (data.tracks) metadata["track_summary"] = *data.tracks;
++  metadata["all_pairs"] = true;
++  if (data.tracks) {
++    metadata["track_summary"] = *data.tracks;
++    metadata["recent_tracks"] = data.recent;
++  }
+   metadata["run_numbers"] = Json::object();
+   for (const auto& [run, count] : data.runs)
+     metadata["run_numbers"][std::to_string(run)] = count;
+diff --git a/localDetEICrecon/experimental/telescope/monitoring/SnapshotWriter.h b/localDetEICrecon/experimental/telescope/monitoring/SnapshotWriter.h
+index 98b42bc..9bcaa24 100644
+--- a/localDetEICrecon/experimental/telescope/monitoring/SnapshotWriter.h
++++ b/localDetEICrecon/experimental/telescope/monitoring/SnapshotWriter.h
+@@ -25,6 +25,7 @@ struct SnapshotConfig {
+ struct Snapshot {
+   std::uint64_t revision = 0;
+   std::optional<TrackSummary> tracks;
++  std::vector<nlohmann::json> recent;
+   std::uint64_t timeframes = 0;
+   unsigned activeLayerMask = 0;
+   std::chrono::system_clock::time_point captured;
+diff --git a/localDetEICrecon/experimental/telescope/monitoring/TrackMonitoring.cc b/localDetEICrecon/experimental/telescope/monitoring/TrackMonitoring.cc
+index 92b8839..3953576 100644
+--- a/localDetEICrecon/experimental/telescope/monitoring/TrackMonitoring.cc
++++ b/localDetEICrecon/experimental/telescope/monitoring/TrackMonitoring.cc
+@@ -45,6 +45,7 @@ struct Fit {
+   double chi2;
+   int ndf;
+   std::vector<Residual> residuals;
++  std::vector<std::array<double,6>> points;
+ };
+ 
+ class TrackMonitor final : public JEventProcessor {
+@@ -111,6 +112,7 @@ public:
+         const auto prediction = smoothed.position(geometry);
+         const auto p = hit.getPosition();
+         constexpr auto um = Acts::UnitConstants::um;
++        fit.points.push_back({double(layer),p.x,p.y,p.z,prediction.y(),prediction.z()});
+         fit.residuals.push_back({layer, (p.y - prediction.y()) / um, (p.z - prediction.z()) / um});
+       }
+       if (fit.residuals.size() != track.nMeasurements())
+@@ -124,6 +126,10 @@ public:
+     ++stats.events;
+     data->multiplicity->Fill(fits.size());
+     for (const auto& fit : fits) {
++      auto& recent = data->totals.recent;
++      if (recent.size() >= 32) recent.erase(recent.begin());
++      recent.push_back({{"tf",parent.GetEventNumber()},{"event",event->GetEventNumber()},
++                        {"chi2",fit.chi2},{"ndf",fit.ndf},{"points",fit.points}});
+       stats.addFit(fit.chi2, fit.ndf);
+       data->chi2->Fill(fit.chi2);
+       data->ndf->Fill(fit.ndf);
+diff --git a/localDetEICrecon/experimental/telescope/tools/MosaixParentAudit.cc b/localDetEICrecon/experimental/telescope/tools/MosaixParentAudit.cc
+index f95676f..e68b71a 100644
+--- a/localDetEICrecon/experimental/telescope/tools/MosaixParentAudit.cc
++++ b/localDetEICrecon/experimental/telescope/tools/MosaixParentAudit.cc
+@@ -18,7 +18,7 @@
+ 
+ namespace {
+ class MosaixParentAudit final : public JEventProcessor {
+-  std::ofstream output, timing;
++  std::ofstream output, timing, reco;
+   const bool checkRecHits;
+ public:
+   MosaixParentAudit(const std::string& path, const std::string& timingPath, bool check)
+@@ -88,13 +88,13 @@ public:
+       const auto tables = event->Get<MosaixClusterLinks>(clusterTag, false);
+       const auto* links = tables.empty() ? nullptr : tables.front();
+       std::vector<bool> seen(hits->size());
+-      auto clusters = nlohmann::json::array();
++      auto positions=nlohmann::json::array(); auto clusters = nlohmann::json::array();
+       if (tables.size() > 1 || rec->size() != (links ? links->members.size() : hits->size()))
+         throw std::runtime_error("MOSAIX RecHit count mismatch");
+       for (size_t i = 0; i < rec->size(); ++i) {
+         const auto hit = rec->at(i);
+         const auto raw = hit.getRawHit();
+-        const auto pos = hit.getPosition();
++        const auto pos = hit.getPosition(); positions.push_back({hit.getCellID(),hit.getTime(),pos.x,pos.y,pos.z});
+         size_t first = i;
+         if (links) {
+           const auto& members = links->members.at(i);
+@@ -111,6 +111,12 @@ public:
+             !std::isfinite(pos.y) || !std::isfinite(pos.z))
+           throw std::runtime_error("Invalid MOSAIX RecHit position or RawHit relation");
+       }
++      {
++        std::lock_guard<std::mutex> guard(mutex);
++        if (!reco.is_open()) reco.open("/data/receiver/reco.jsonl");
++        reco << nlohmann::json::array({header.getEventNumber(),positions}).dump() << std::endl;
++        if(!reco) throw std::runtime_error("reco write failed");
++      }
+       record.push_back({{"rec_hits", rec->size()}});
+       if (links) {
+         for (bool found : seen)
+diff --git a/visualization/mosaix/dashboard.css b/visualization/mosaix/dashboard.css
+index 26e1c0b..3a9d138 100644
+--- a/visualization/mosaix/dashboard.css
++++ b/visualization/mosaix/dashboard.css
+@@ -138,3 +138,15 @@ dialog::backdrop {background:#0c2039a6}
+ .align-detail [colspan] {text-align:center;color:var(--muted)}
+ @media(max-width:1080px){.align-charts {grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media(max-width:720px){.align-charts {grid-template-columns:1fr}}
++
++.correlations.paired {grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 10px}
++.paired article:nth-child(even){margin-right:10px}
++.paired .plot {height:clamp(190px,18vw,360px)}
++.trajectory {padding:15px;grid-column:1/-1}
++.trajectory .bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
++.trajectory .panels{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0}
++.trajectory .note{color:#48627b;line-height:1.6}
++.trajectory select{max-width:100%}
++.trajectory svg{width:100%;background:#f5f8fb;border-radius:6px;display:block}
++@media(max-width:1050px){.correlations.paired{grid-template-columns:repeat(2,minmax(270px,1fr))}.trajectory .panels{grid-template-columns:1fr}}
++@media(max-width:580px){.correlations.paired{grid-template-columns:1fr}}
+diff --git a/visualization/mosaix/dashboard.js b/visualization/mosaix/dashboard.js
+index 0cd559d..1a7ea98 100644
+--- a/visualization/mosaix/dashboard.js
++++ b/visualization/mosaix/dashboard.js
+@@ -48,7 +48,7 @@ function summary(meta) {
+   item('Snapshot', '#' + meta.snapshot_id);
+   item('Timeframes', format(meta.timeframes));
+   item('Total hits', format(layers.reduce((sum, i) => sum + meta.entries['hit_xy_l' + i], 0)));
+-  item('Reference', 'Layer ' + meta.reference_layer);
++  item('Correlations', meta.all_pairs ? 'All active pairs' : 'Layer ' + meta.reference_layer);
+   const versions = item('Alignment · TF');
+   for (const [key, count] of Object.entries(meta.alignment_versions)) {
+     const label = key === 'unassigned' ? 'Unassigned' : 'v' + key;
+@@ -149,12 +149,19 @@ async function load(retry = true) {
+     if (Object.values(meta.entries).some(value => !Number.isSafeInteger(value) || value < 0))
+       throw new Error('Invalid histogram entries');
+     const enabled = Object.hasOwn(meta, 'track_summary') || Object.keys(meta.entries).length === 35;
+-    if (Object.keys(meta.entries).length !== (enabled ? 35 : 18))
++    if (Object.keys(meta.entries).length !== (enabled ? 35 : 18) + (meta.all_pairs ? 20 : 0))
+       throw new Error('Incomplete histogram set');
+     for (const [view, makeSpecs] of Object.entries(views)) {
+       const sheet = element('section', undefined, 'sheet ' + view);
+       stage.append(sheet);
+-      const specs = makeSpecs(meta.reference_layer);
++      let specs = makeSpecs(meta.reference_layer);
++      if (view==='correlations' && meta.all_pairs) {
++        const active = layers.filter(i => mask & (1<<i));
++        specs = active.flatMap(i=>active.filter(j=>j>i).flatMap(j=>['x','y'].map(axis=>({
++          name:'corr_'+axis+'_ref'+i+'_l'+j, title:'L'+i+' × L'+j, ref:i, layer:j, axis, option:'COLZ'
++        }))));
++        sheet.classList.add('paired');
++      }
+       const tracks = view === 'tracks';
+       let grid = sheet;
+       if (tracks) {
+@@ -164,6 +171,7 @@ async function load(retry = true) {
+         }
+         sheet.append(trackStats(meta, specs),
+           element('div', 'Cumulative across all runs and alignment versions · Biased residuals in μm · Unbinned statistics', 'track-note'));
++        if (meta.recent_tracks) sheet.append(trackDisplay(meta));
+         grid = element('div', undefined, 'residual-grid');
+         sheet.append(grid);
+       }
+@@ -186,7 +194,7 @@ async function load(retry = true) {
+         if (spec.axis) {
+           const axis = spec.axis.toUpperCase();
+           head.append(element('span', axis + '–' + axis, 'axis ' + spec.axis));
+-          hist.fXaxis.fTitle = `L${meta.reference_layer} ${axis} [mm]`;
++          hist.fXaxis.fTitle = `L${spec.ref ?? meta.reference_layer} ${axis} [mm]`;
+           hist.fYaxis.fTitle = `L${spec.name.slice(-1)} ${axis} [mm]`;
+         }
+         if (spec.layer !== undefined && !(mask & (1 << spec.layer))) {
+@@ -353,3 +361,52 @@ window.addEventListener('resize', () => {
+   if (dialog.open) JSROOT.resize($('#detail'));
+ });
+ refresh();
++
++function trackDisplay(meta) {
++  const box=element('article',undefined,'trajectory'),bar=element('div',undefined,'bar');
++  box.append(bar);
++  bar.append(element('strong','ACTS · Resolved tracks'));
++  const events=meta.recent_tracks.slice().reverse();
++  if(!events.length){bar.append(element('span','採用飛跡はまだありません。','note'));return box;}
++  const menu=element('select'),info=element('span',undefined,'note'),panels=element('div',undefined,'panels');
++  menu.setAttribute('aria-label','表示する飛跡');
++  events.forEach((e,i)=>menu.add(new Option((i===0?'最新  ':'')+'TF '+e.tf+' / Event '+e.event+' / #'+(meta.entries.track_chi2-i),i)));
++  bar.append(menu,info);
++  box.append(panels,element('div','● 測定点　━ ACTS の平滑化位置を結んだ線　｜　直近 '+events.length+' 本を選択可能。固定して見るには Pause を押します。','note'));
++  function render(){
++    panels.replaceChildren();
++    const e=events[Number(menu.value)],pts=e.points.slice().sort((a,b)=>a[1]-b[1]);
++    info.textContent=pts.length+' 測定点　χ² / NDF = '+e.chi2.toFixed(2)+' / '+e.ndf;
++    if(!pts.length)return;
++    const low=pts[0][1],high=pts.at(-1)[1],x=v=>60+(v-low)*500/Math.max(1,high-low);
++    for(const axis of [2,3]){
++      const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
++      svg.setAttribute('viewBox','0 0 600 265');panels.append(svg);
++      function add(tag,attrs,txt){
++        const el=document.createElementNS(ns,tag);
++        for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
++        if(txt!=null)el.textContent=txt;
++        svg.append(el);return el;
++      }
++      const vals=pts.flatMap(p=>[p[axis],p[axis+2]]),lo=Math.min(...vals),hi=Math.max(...vals);
++      const mid=(lo+hi)/2,span=Math.max(.25,(hi-lo)*.65),y=v=>120-(v-mid)*80/span;
++      const label=(a,b,t)=>add('text',{x:a,y:b,'font-size':12,fill:'#39516c','text-anchor':'middle'},t);
++      label(300,18,(axis===2?'X':'Y')+' [mm]');
++      for(let j=-2;j<=2;j++){
++        const v=mid+j*span/2;label(26,y(v)+4,v.toFixed(2));
++        add('line',{x1:53,x2:572,y1:y(v),y2:y(v),stroke:'#d7e3ee'});
++      }
++      for(const p of pts){
++        add('line',{x1:x(p[1]),x2:x(p[1]),y1:32,y2:208,stroke:'#c8d7e2','stroke-dasharray':'4 3'});
++        label(x(p[1]),224,'L'+p[0]);label(x(p[1]),240,Number(p[1].toFixed(2)));
++      }
++      label(300,259,'Beam · global X [mm]');
++      add('polyline',{points:pts.map(p=>x(p[1])+','+y(p[axis+2])).join(' '),stroke:'#007a77','stroke-width':2.5,fill:'none'});
++      for(const p of pts){
++        const dot=add('circle',{cx:x(p[1]),cy:y(p[axis]),r:5,fill:'#da6024',stroke:'white','stroke-width':1.4});
++        const tip=document.createElementNS(ns,'title');tip.textContent='L'+p[0]+'  '+p[axis].toFixed(4)+' mm';dot.append(tip);
++      }
++    }
++  }
++  menu.onchange=render;render();return box;
++}
+diff --git a/visualization/mosaix/index.html b/visualization/mosaix/index.html
+index 5d11b15..043b85e 100644
+--- a/visualization/mosaix/index.html
++++ b/visualization/mosaix/index.html
+@@ -21,6 +21,8 @@
+     <svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#43daca" d="M1 1h9v9H1zM13 1h9v9h-9zM1 13h9v9H1zM13 13h9v9h-9zM25 13h9v9h-9zM13 25h9v9h-9zM25 25h9v9h-9z"/><path fill="#fff" d="M26 2h7v7h-7zM2 26h7v7H2z"/></svg>
+     MOSAIX <h1>Telescope Monitor</h1>
+   </div>
++  <nav id="products" style="display:flex;gap:16px;color:#fff;font-size:14px">収集終了後に詳細解析を表示</nav>
++  <script defer src="/products.js"></script>
+   <div class="controls">
+     <label><i></i><span id="mode">Auto-refresh</span>
+       <select id="interval" aria-label="Refresh interval">
+diff --git a/visualization/mosaix/server.py b/visualization/mosaix/server.py
+index 9f24aab..80ecd85 100644
+--- a/visualization/mosaix/server.py
++++ b/visualization/mosaix/server.py
+@@ -1,4 +1,4 @@
+-"""Serve only the MOSAIX dashboard and completed snapshots on IPv4 loopback."""
++"""Serve only the MOSAIX dashboard and completed snapshots on IPv4 (loopback by default)."""
+ 
+ import argparse
+ from functools import partial
+@@ -14,6 +14,7 @@ HERE = Path(__file__).resolve().parent
+ BUNDLE = HERE.parents[1] / "external/jsroot-7.10.1/jsroot.js"
+ SHA256 = "9b249e68171cea7018377f195670ddf559aeb45144e1df190e7059d5e167dda8"
+ ASSETS = {
++    "/products.js": (HERE / "products.js","text/javascript"),
+     "/": (HERE / "index.html", "text/html; charset=utf-8"),
+     "/dashboard.css": (HERE / "dashboard.css", "text/css"),
+     "/alignment.js": (HERE / "alignment.js", "text/javascript"),
+@@ -44,11 +45,14 @@ class Handler(BaseHTTPRequestHandler):
+     def serve(self, body):
+         port = self.server.server_port
+         suffix = "" if port == 80 else f":{port}"
+-        if self.headers.get("Host") not in ("localhost" + suffix, "127.0.0.1" + suffix):
++        if self.server.server_address[0] != "0.0.0.0" and self.headers.get("Host") not in ("localhost" + suffix, "127.0.0.1" + suffix):
+             return self.send_error(403)
+         route = self.path.partition("?")[0]
+         if route in ASSETS:
+             path, mime = ASSETS[route]
++        elif route in ("/beam.html","/beam.js","/tiles.csv"):
++            path=self.directory/route[1:]
++            mime={"/beam.html":"text/html; charset=utf-8","/beam.js":"text/javascript","/tiles.csv":"text/csv"}[route]
+         elif route == "/latest.json" or re.fullmatch(r"/snapshot_[0-9]{6,20}\.root", route):
+             path = self.directory / route[1:]
+             mime = "application/json" if route == "/latest.json" else "application/octet-stream"
+@@ -89,14 +93,16 @@ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument("--snapshots", type=Path, required=True)
+     parser.add_argument("--port", type=int, default=8080)
++    parser.add_argument("--all-ipv4", action="store_true")
+     args = parser.parse_args()
++    bind_ip = "0.0.0.0" if args.all_ipv4 else "127.0.0.1"
+     if not BUNDLE.is_file() or hashlib.sha256(BUNDLE.read_bytes()).hexdigest() != SHA256:
+         parser.error("Run bash visualization/mosaix/prepare.sh to install the pinned JSROOT bundle")
+     if not 0 <= args.port <= 65535:
+         parser.error("Invalid port")
+     handler = partial(Handler, directory=args.snapshots.resolve())
+-    with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as http:
+-        print(f"http://127.0.0.1:{http.server_port}/", flush=True)
++    with ThreadingHTTPServer((bind_ip, args.port), handler) as http:
++        print(f"http://{bind_ip}:{http.server_port}/", flush=True)
+         try:
+             http.serve_forever()
+         except KeyboardInterrupt:
+diff --git a/visualization/mosaix/products.js b/visualization/mosaix/products.js
+new file mode 100644
+index 0000000..9020a2b
+--- /dev/null
++++ b/visualization/mosaix/products.js
+@@ -0,0 +1,8 @@
++async function showResults(){
++ const nav=document.getElementById('products');
++ try{if((await fetch('/beam.html',{method:'HEAD'})).ok){
++ nav.innerHTML='<a style="color:#50e8d0" href="/beam.html" target="_blank" rel="noopener">面間相関・ヒット分布 ↗</a><a style="color:white" href="/tiles.csv" download>タイル別 CSV ↓</a>';return;
++ }}catch{}
++ setTimeout(showResults,3000)
++}
++showResults()
+\ No newline at end of file

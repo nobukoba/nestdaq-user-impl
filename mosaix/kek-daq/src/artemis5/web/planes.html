@@ -1,0 +1,20 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOSAIX | JSROOT</title>
+<style>body{margin:0;font:14px system-ui}header{background:#091320;color:white;padding:12px;display:flex;justify-content:space-between}a{color:#64e6ce}#plots{height:calc(100vh - 50px);width:100%}@media(max-width:700px){#plots{height:65vw}}</style>
+<header><span id="state">MOSAIX　接続中</span><a href="/tracks/view.html">3D 飛跡候補 ↗</a></header><div id="plots"></div>
+<script type="module">
+import {parse, redraw} from '/jsrootsys/modules/main.mjs';
+const state=document.getElementById('state');
+async function update(){
+ try{
+  const r=await fetch('/Objects/MOSAIX/Overview/root.json?t='+Date.now(),{cache:'no-store'});
+  if(!r.ok)throw Error();
+  const text=await r.text(), status=text.match(/MOSAIX\s*\|\s*[^"]+?(?:9500|live)(?=\s*\|)/);
+  await redraw('plots',parse(text));
+  state.textContent=status?status[0].replaceAll(String.fromCharCode(92),''):'MOSAIX';
+  if(text.includes('Complete'))return;
+ }catch(e){state.textContent='再接続中';console.error(e)}
+ setTimeout(update,1000)
+}
+update();
+</script></html>
