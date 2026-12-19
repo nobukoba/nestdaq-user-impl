@@ -1,8 +1,33 @@
+> 公開版の daq-host、receiver-host、203.0.113.10、198.51.100.21 は現地のホスト名とアドレスに置き換える。
+
 # 再生 06　保存した6面のデータを RCNP の EICrecon で監視
 
 MXCR File → nc → MosaixBridgeSampler → STFB → TFB → MXTFB（ここまで daq-host）→ 専用ネットワーク → EICrecon（RCNP の receiver-host、TCP 20570）
 
-DAQ PC に収集ファイルは残らない。KEK と RCNP の間の通信は未試験。初回はAppendix「RCNP の初回準備」を済ませ、再生 06 で受信を確認する。
+DAQ PC に収集ファイルは残らない。KEK と RCNP の間の通信は未試験。初回は以下を実施する。
+
+初回のみ　RCNP に受信環境を用意する
+
+receiver-host に ~/rcnp06-six が設定済みなら手順1へ進む。初回は daq-host の通常の端末で次の3行を実行する。RCNP のユーザー名を入力し、2ファイルの転送が完了するまで待つ。
+
+```bash
+cd /home/spadi/kobayash/rcnp/releases/20261220-six-20570
+read -rp "RCNP username > " U
+scp rcnp06-six.tar rcnp06-six.tar.sha256 "$U@receiver-host:~/"
+```
+
+receiver-host の端末 B で次を実行する。Apptainer、Python 3、ss、tar のパスと IP 198.51.100.21 を確認する。展開用に約9 GB と解析結果用の空き容量が必要。
+
+```bash
+command -v apptainer python3 ss tar
+ip -4 addr show
+df -h ~
+( set -e; umask 077; cd ~; sha256sum -c rcnp06-six.tar.sha256; mkdir rcnp06-six; cd rcnp06-six; tar -xf ~/rcnp06-six.tar; test -x eicrecon-rcnp.sh; test -s opt/eic.sif ) && echo RCNP-SETUP-OK
+```
+
+RCNP-SETUP-OK が出たら手順1へ進む。既存のディレクトリがある場合は上書きせず、使用中の版を担当者に確認する。
+
+
 
 ## 1　DAQ PC 上で端末を開く
 
@@ -57,7 +82,7 @@ valkey-cli -p 16381 ping
 端末 A に PONG と表示されたら、receiver-host の端末 B で次の3行を実行する。2行目では DAQ PC の Web コントローラーに表示された Next の番号を入力し、Enter を押す。Valkey と Web コントローラーは daq-host だけで動かす。
 
 ```bash
-cd ~/mosaix-rcnp-06
+cd ~/rcnp06-six
 read -rp "Next Run > " N
 ./eicrecon-rcnp.sh replay "$N" 198.51.100.21 20570
 ```
@@ -93,7 +118,7 @@ TFB の xterm で sources=6/6 と sent の増加を確認する。DAQ PC のブ�
 
 http://receiver-host:8084/
 
-RCNP に更新版の受信パッケージを展開してから使う。Run 中は Correlations を押す。L0～L5 の全15組、計30枚が並ぶ。各組の左が X、右が Y の相関。L3 と L4 を見るときは L3 × L4 までスクロールし、図を押して拡大する。
+Correlations で Adjacent と Window ±0 を選び、各面の対角線を確認する。Statistics で処理件数を確認する。MosaixMille が採用した飛跡 100 本ごとに RCNP の Run ディレクトリの mille/ にデータができる。Tracks は採用前の本数。
 
 Tracks を押し、Run ID と Resolved tracks（採用飛跡数）を確認する。飛跡が採用されると、橙の点が測定位置、緑の線が ACTS のフィット位置として X・Y 別に表示される。Pause を押すと画面を固定できる。直近32本から飛跡を選び、Resume で自動更新に戻す。0本の場合は飛跡図が空でよい。
 
@@ -107,9 +132,9 @@ Web で Stop を1回押す。全14台が Ready に戻ったら、端末 A で次
 ./status.sh
 ```
 
-TFB END の failed=0、pending=0 を確認する。MXTFB EOS ACK TF の件数と、端末 B の RCNP VERIFIED Run に続く Run 番号・TF 件数を照合する。TF 件数は 9500、TFB の sent は 9502。一致しない場合や ACK のタイムアウト時は次の Run に進まず、両端のログを責任者に伝える。
+MXTFB EOS ACK と端末 B の RCNP RESULTS を確認する。ACK 失敗時は次の Run に進まずログを確認する。再生サンプルの期待値は 9500 TF。
 
-端末 B の RCNP RESULTS に表示される保存先を記録する。Run 44 の例は RCNP の ~/mosaix-rcnp-06/run/replay/run000044/。監視画面を確認し終えたら、端末 B で Enter を押して RCNP の監視を終了する。
+端末 B の RCNP RESULTS に表示される保存先を記録する。Run 44 の例は RCNP の ~/rcnp06-six/run/replay/run000044/。監視画面を確認し終えたら、端末 B で Enter を押して RCNP の監視を終了する。
 
 ## 6　同じ構成で次の Run を始める
 

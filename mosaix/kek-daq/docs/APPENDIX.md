@@ -198,9 +198,9 @@ exp-config の endpoint、link、param と5本の基本スクリプトを使用�
 
 5面まとめて　/home/spadi/kobayash/data/00/run000044.dat
 
-実機 06　RCNP の EICrecon で監視（DAQ PC に収集ファイルなし）
+実機 06　RCNP の EICrecon で監視。DAQ PC は /home/spadi/kobayash/data/00～05/runNNNNNN.mxcr に6面を保存。
 
-RCNP の ~/mosaix-rcnp-06/run/live/run000044/ に保存。receiver/ に解析結果とログ、snapshots/ に監視画面用のデータがある。
+RCNP の ~/rcnp06-six/run/live/run000044/ に保存。receiver/ に解析結果とログ、snapshots/ に監視画面用のデータがある。
 
 実機 07　MOSAIX 5面と TLU を同時に別ファイルへ保存（2ファイル）
 
@@ -240,7 +240,7 @@ TLU　/home/spadi/kobayash/data/01/run000044.mxcr
 
 再生 06　RCNP の EICrecon で監視（DAQ PC に収集ファイルなし）
 
-RCNP の ~/mosaix-rcnp-06/run/replay/run000044/ に保存。receiver/ に解析結果とログ、snapshots/ に監視画面用のデータがある。
+RCNP の ~/rcnp06-six/run/replay/run000044/ に保存。receiver/ に解析結果とログ、snapshots/ に監視画面用のデータがある。
 
 ### 今回の Run の保存先を確認する
 

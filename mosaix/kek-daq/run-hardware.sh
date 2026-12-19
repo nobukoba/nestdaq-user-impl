@@ -18,7 +18,7 @@ case ${2:-live} in
  *) exit 2;;
 esac
 inputs=(0 1 2 3 4)
-if [[ $config == live_stfb_tfb_mxtfb_eicrecon ]]; then inputs+=(6); fi
+if [[ $config == @(live_stfb_tfb_mxtfb_eicrecon|live_stfb_tfb_rcnp) ]]; then inputs+=(6); fi
 for i in "${!inputs[@]}"; do
  port=$((DAQ_PORT+inputs[i]))
  [[ -z "$(ss -Hltn "sport = :$port")" ]] || { echo "TCP port $port occupied"; exit 2; }

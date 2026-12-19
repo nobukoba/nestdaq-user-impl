@@ -17,7 +17,7 @@ out=$(cat run/current-daq)
 if [[ $key == MXTFB && $(cat "$out/config") == live_* ]]; then binary=MXTFB5; fi
 # Run 85 has variable trigger spacing. Use the same decoder as live 04.
 if [[ $key == MXTFB && $(cat "$out/config") == mosaix_stfb_tfb_mxtfb_eicrecon ]]; then binary=MXTFB04; fi
-if [[ $(cat "$out/config") == live_stfb_tfb_mxtfb_eicrecon ]]; then
+if [[ $(cat "$out/config") == @(live_stfb_tfb_mxtfb_eicrecon|live_stfb_tfb_rcnp) ]]; then
   case "$key" in
     MosaixBridgeSampler_[0-5]) binary=MosaixBridgeSampler04;;
     MosaixSTFB_[0-5]) binary=MosaixSTFB04;;

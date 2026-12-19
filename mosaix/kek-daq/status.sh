@@ -30,7 +30,7 @@ if (d/'storage-dir').exists():
  store=Path((d/'storage-dir').read_text().strip())
  print('DATA',store)
  cfg=(d/'config').read_text().strip()
- pattern='0[0-5]/run*.mxcr' if cfg.endswith('_mxcr') or cfg=='live_stfb_tfb_mxtfb_eicrecon' else 'run*.dat' if 'stfb' in cfg else '0[0-5]/run*.dat'
+ pattern='0[0-5]/run*.mxcr' if cfg.endswith('_mxcr') or cfg in ('live_stfb_tfb_mxtfb_eicrecon','live_stfb_tfb_rcnp') else 'run*.dat' if 'stfb' in cfg else '0[0-5]/run*.dat'
  if (d/'five-planes').exists():pattern=pattern.replace('[0-5]','[0-4]')
  files=[p for p in store.glob(pattern) if p.stem[3:].isdigit() and int(p.stem[3:])>=int((d/'initial-run-number').read_text())]
  if files:

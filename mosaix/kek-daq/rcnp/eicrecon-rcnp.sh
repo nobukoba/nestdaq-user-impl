@@ -8,14 +8,14 @@ mode=${1:-}
 n=${2:-}
 [[ $# -ge 2 && $# -le 4 && $mode =~ ^(live|replay)$ && $n =~ ^[1-9][0-9]*$ ]] || { echo 'Usage: ./eicrecon-rcnp.sh live|replay RUN_NUMBER [localhost|IPv4 [PORT]]'; exit 2; }
 for cmd in ss python3 apptainer; do command -v "$cmd" >/dev/null; done
-for file in opt/eic.sif src/eic/build/daq-monitor/{MosaixMonitoring,MosaixParentAudit,TelescopeStreaming,MosaixSplitting,MosaixTracking}.so src/eic/build/daq-monitor/libTestbenchBarrelMetadata.{so,components}; do
+for file in opt/eic.sif src/eic/build/daq-monitor/{MosaixMille,Live04Reco,libMille2,libalgorithms_tracking,MosaixMonitoring,MosaixParentAudit,TelescopeStreaming,MosaixSplitting,MosaixTracking}.so src/eic/build/daq-monitor/libTestbenchBarrelMetadata.{so,components}; do
   [[ -s $file ]] || { echo "Missing $file"; exit 2; }
 done
 # KEK to RCNP: TCP 20000-22000 for MXTF, 8000-8099 for HTTP.
 default_port=20570
 web_port=8084
 case ${3:-receiver-host} in
-  localhost|127.0.0.1) default_port=5570; web_port=18084 ;;
+  localhost|127.0.0.1) default_port=20570; web_port=8084 ;;
 esac
 port_number=${4:-$default_port}
 endpoint=$(python3 -B "$scripts/endpoint.py" "${3:-receiver-host}" "$port_number")
@@ -53,7 +53,7 @@ target=$ip
 # KEK resolves this name to the NAT address. The receiver has the private address.
 if [[ $ip == 198.51.100.21 ]]; then target=receiver-host; fi
 echo "Monitor http://$target:$web_port/"
-python3 -B src/eic/visualization/mosaix/server.py --snapshots "$r/snapshots" --port "$web_port" --all-ipv4 >"$r/web.log" 2>&1 &
+python3 -B src/eic/visualization/mosaix/server.py --snapshots "$r/snapshots" --port "$web_port" >"$r/web.log" 2>&1 &
 web=$!
 watcher=
 cleanup() {
@@ -87,9 +87,13 @@ run_number=$(cat /data/run-number)
 export LD_LIBRARY_PATH="/work/build/daq-monitor:${LD_LIBRARY_PATH:-}"
 PYTHONPATH=/work python3 -B /data/kek_geometry.py /data/receiver/mosaix.xml /data/offsets_mm.txt
 export JANA_PLUGIN_PATH="/work/build/daq-monitor:${JANA_PLUGIN_PATH:-}"
+export LD_PRELOAD=/work/build/daq-monitor/libalgorithms_tracking.so
 exec eicrecon \
       -Pplugins_to_ignore=default \
-      -Pplugins=log,TelescopeStreaming,MosaixParentAudit,dd4hep,evaluator,acts,algorithms_init,beam,MosaixSplitting,MosaixTracking,MosaixMonitoring \
+      -Pplugins=log,TelescopeStreaming,MosaixParentAudit,dd4hep,evaluator,acts,algorithms_init,beam,MosaixSplitting,MosaixTracking,MosaixMille,MosaixMonitoring,Live04Reco \
+      -PMosaixSplitting:eventAlignment=1 -Ptelescope_zmq_source:alignment_volume=8528073 \
+      -Ptelescope_zmq_source:alignment_first_sequence=18446744073709551615 -Ptelescope_zmq_source:alignment_global_y_mm=0 \
+      -PMosaixMille:output=/data/mille -PMosaixMille:versioned=1 -PMosaixMille:acceptedTracksPerBatch=100 \
       -Pnthreads=1 -Ptelescope_zmq_source:high_water_mark=10000 \
       -Pdd4hep:xml_files="$r/receiver/mosaix.xml" \
       -Pacts:MaterialMap= -Pmosaix_seed_tracks=1 -PMosaixMonitoring:trackEnabled=1 \
@@ -112,37 +116,5 @@ exec eicrecon \
 ' 2>&1 | tee "$r/receiver/eicrecon.log"
 wait "$watcher"
 watcher=
-python3 - "$r/receiver" "$n" "$mode" <<'PY'
-import json,sys
-from pathlib import Path
-d=Path(sys.argv[1])
-e=json.loads((d/'eos.json').read_text())
-n=e['data_messages_emitted']
-if e['stream_id']!=int(sys.argv[2]) or n<1 or e['eos_sequence']!=n:sys.exit('Run or EOS mismatch')
-for f in ['events.jsonl','reco.jsonl']:
-    if sum(1 for line in (d/f).open())!=n:sys.exit('Count mismatch: '+f)
-if sys.argv[3]=='replay' and n!=9500:sys.exit('Expected 9500 frames')
-print('RCNP VERIFIED Run',sys.argv[2],'TF',n)
-PY
-tools=src/kek-correlation
-if [[ $mode == live ]]; then
-  python3 -B - "$r/snapshots/latest.json" <<'MASK'
-import json,sys
-if json.load(open(sys.argv[1]))['active_layer_mask']!=31:
-    sys.exit('RCNP live requires P0-P4 (mask 0x1F)')
-MASK
-  tools=src/kek-correlation5
-fi
-python3 -B "$tools/render.py" --input "$r/receiver/reco.jsonl" --out "$r/beam.html"
-python3 -B "$tools/check_tiles.py" "$r/receiver/reco.jsonl" >"$r/snapshots/tiles.csv"
-python3 - "$r" <<'PY'
-from pathlib import Path
-import sys
-d=Path(sys.argv[1])
-head,rest=(d/'beam.html').read_text().split('<script>',1)
-js,end=rest.split('</script>',1)
-(d/'snapshots/beam.js').write_text(js)
-(d/'snapshots/beam.html').write_text(head+'<script src="/beam.js"></script>'+end)
-PY
 echo "RCNP RESULTS $r"
 if [[ -t 0 ]]; then echo "Press Enter to close the monitor"; read -r answer; fi

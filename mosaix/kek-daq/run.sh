@@ -18,7 +18,7 @@ command -v tmux >/dev/null
 mode=replay
 if [[ $config == live_* ]];then
   mode=live
-  if [[ $config == live_stfb_tfb_mxtfb_eicrecon ]]; then
+  if [[ $config == @(live_stfb_tfb_mxtfb_eicrecon|live_stfb_tfb_rcnp) ]]; then
     touch "$out/six-planes"
   else
     touch "$out/five-planes"
