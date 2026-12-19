@@ -1,7 +1,7 @@
 dest="$KOBAYASH_DIR/data"
 mkdir -p "$dest"/{00..05}
 echo "$dest" > "$out/storage-dir"
-param MXTFB-0 live-input 1 windows 12 origins 0,0,0,0,0,0 stream-id 0 eic-endpoint tcp://127.0.0.1:5570 ack-timeout-ms 90000
+param MXTFB-0 live-input 1 windows 12 origins 0,0,0,0,0,0 stream-id 0 eic-endpoint tcp://127.0.0.1:5570 ack-timeout-ms 90000 monitor-hwm 64
 param TimeFrameBuilder-0 enable-check-hbf false in-chan-name in out-chan-name out buffer-timeout 120000 buffer-depth-limit 12000
 param MosaixSTFB_0-0 fem-id 0
 param MosaixBridgeSampler_0-0 tcp-mode server tcp-ip "$DAQ_BIND" tcp-port "$((DAQ_PORT+0))" out-chan-name data raw-chan-name raw

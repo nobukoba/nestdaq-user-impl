@@ -25,6 +25,20 @@ if [[ $mode == live && ${MOSAIX_EIC_LIVE_ARG:-} == --live0[45] ]]; then
     [[ -s "$f" ]] || { echo "Missing $f"; exit 2; }
   done
   extra_bind=",$ext:/external04:ro,$addon:/live04-reco:ro"
+  if [[ $MOSAIX_EIC_LIVE_ARG == --live04 ]]; then
+    mille_lib="${ext%/build/step1}/external/install/lib"
+    test -s "$ext/MosaixMille.so" && test -s "$mille_lib/libMille2.so" || { echo "Missing MosaixMille or libMille2"; exit 2; }
+    extra_bind+=",$mille_lib:/mille-lib:ro"
+    provider="${ext%/build/step1}/result/libalgorithms_tracking.so"
+    test -s "$provider" || { echo "Missing alignment geometry provider"; exit 2; }
+    extra_bind+=",$provider:/mille-provider.so:ro"
+    seed="$PWD/opt/seed04/MosaixSplitting.so"
+    test -s "$seed" || { echo "Missing $seed. Run build-seed04.sh opt/seed04"; exit 2; }
+    extra_bind+=",$seed:/seed04/MosaixSplitting.so:ro"
+    mille04="$PWD/opt/seed04/MosaixMille.so"
+    test -s "$mille04" || { echo "Missing $mille04. Build with build-mille04.sh"; exit 2; }
+    extra_bind+=",$mille04:/seed04/MosaixMille.so:ro"
+  fi
   echo "Live ${MOSAIX_EIC_LIVE_ARG#--live} EICrecon plugins: $ext"
 fi
 if [[ $mode == live && -z $extra_bind ]]; then echo "Local EICrecon plugins: $PWD/src/eic/build/daq-monitor"; fi
@@ -92,12 +106,25 @@ if [[ -f /data/tracking ]]; then
   extra=",MosaixTracking"
   opts=(-Pacts:MaterialMap= -Pmosaix_seed_tracks=1 -PMosaixMonitoring:trackEnabled=1)
 fi
+if [[ -s /data/external04 && -f /data/tracking && $(cat /data/live-arg) == --live04 ]]; then
+  extra+=",MosaixMille"
+  plugins="/seed04:$plugins"
+  export LD_LIBRARY_PATH="/mille-lib:$LD_LIBRARY_PATH"
+  # Initialize alignment at v0 without applying a scheduled displacement.
+  opts+=(-PMosaixSplitting:eventAlignment=1
+         -Ptelescope_zmq_source:alignment_volume=8528073
+         -Ptelescope_zmq_source:alignment_first_sequence=18446744073709551615
+         -Ptelescope_zmq_source:alignment_global_y_mm=0
+         -PMosaixMille:output=/data/mille -PMosaixMille:versioned=1
+         -PMosaixMille:acceptedTracksPerBatch=100)
+fi
 if [[ -f /data/kek-geometry ]]; then
   PYTHONPATH=/work python3 -B /data/kek_geometry.py /data/receiver/mosaix.xml /data/offsets_mm.txt
 else
   python3 -B -c "from geometry.mosaix import Geometry; Geometry().write_xml(\"/data/receiver/mosaix.xml\", acts_metadata=$metadata)"
 fi
 export JANA_PLUGIN_PATH="$plugins:${JANA_PLUGIN_PATH:-}"
+if [[ -f /mille-provider.so ]]; then export LD_PRELOAD=/mille-provider.so; fi
 exec eicrecon \
       -Pplugins_to_ignore=default \
       -Pplugins=log,TelescopeStreaming,MosaixParentAudit,dd4hep,evaluator,acts,algorithms_init,beam,MosaixSplitting${extra},MosaixMonitoring${addon} \

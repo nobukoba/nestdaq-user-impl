@@ -189,50 +189,11 @@ struct Decoder {
     }
 };
 
-// Separate REQ socket so the STOP interrupt on FairMQ channels cannot discard EOS.
-class Request {
-    std::unique_ptr<void,decltype(&zmq_ctx_term)> ctx{zmq_ctx_new(),zmq_ctx_term};
-    std::unique_ptr<void,decltype(&zmq_close)> sock{nullptr,zmq_close};
-    uint64_t stream;
-    using Header=std::array<uint8_t,32>;
-    Header header(unsigned kind,uint64_t seq,uint64_t size) {
-        Header b{'E','T','Z','1',0,3,uint8_t(kind),uint8_t(kind==1?3:0)};
-        for (int i=0;i<8;++i) {
-            b[15-i]=stream>>(8*i);
-            b[23-i]=seq>>(8*i);
-            b[31-i]=size>>(8*i);
-        }
-        return b;
-    }
-    bool more() {
-        int value=0;
-        size_t n=sizeof(value);
-        check(!zmq_getsockopt(sock.get(),ZMQ_RCVMORE,&value,&n),"ACK socket error");
-        return value;
-    }
-public:
-    Request(const std::string& endpoint,uint64_t id,int ms):stream(id) {
-        check(ctx && ms>0,"invalid timeout or context");
-        sock.reset(zmq_socket(ctx.get(),ZMQ_REQ));
-        int zero=0;
-        check(sock && !zmq_setsockopt(sock.get(),ZMQ_LINGER,&zero,sizeof(zero)) &&
-              !zmq_setsockopt(sock.get(),ZMQ_SNDTIMEO,&ms,sizeof(ms)) &&
-              !zmq_setsockopt(sock.get(),ZMQ_RCVTIMEO,&ms,sizeof(ms)) &&
-              !zmq_connect(sock.get(),endpoint.c_str()),"cannot configure EICrecon socket");
-    }
-    void send(uint64_t seq,Bytes body=nullptr,size_t n=0) {
-        auto h=header(body?1:2,seq,n);
-        Header ack{};
-        check(zmq_send(sock.get(),h.data(),32,ZMQ_SNDMORE)==32 &&
-              zmq_send(sock.get(),body,n,0)==int(n),"ETZ1 send failure");
-        check(zmq_recv(sock.get(),ack.data(),32,0)==32 && ack==header(3,seq,0) &&
-              more() && zmq_recv(sock.get(),ack.data(),32,0)==0 && !more(),"invalid ACK or timeout");
-    }
-};
+#include "MonitorLink.h"
 
 class MXTFB : public FairMQDevice {
     Decoder decoder;
-    std::unique_ptr<Request> req;
+    std::unique_ptr<MonitorLink> req;
     uint64_t seq=0,total=0;
     void PreRun() override {
         decoder=Decoder{};
@@ -249,8 +210,9 @@ class MXTFB : public FairMQDevice {
         check(in.peek()==EOF,"extra origin");
         auto stream=fConfig->GetProperty<uint64_t>("stream-id");
         if (!stream) stream=std::stoull(fConfig->GetProperty<std::string>("run_number"));
-        req=std::make_unique<Request>(fConfig->GetProperty<std::string>("eic-endpoint"),stream,
-                                      fConfig->GetProperty<int>("ack-timeout-ms"));
+        req=std::make_unique<MonitorLink>(fConfig->GetProperty<std::string>("eic-endpoint"),stream,
+                                      fConfig->GetProperty<int>("ack-timeout-ms"),
+                                      fConfig->GetProperty<unsigned>("monitor-hwm"));
         LOG(info)<<"MXTFB stream="<<stream;
     }
     bool ConditionalRun() override {
@@ -267,10 +229,14 @@ class MXTFB : public FairMQDevice {
             flatbuffers::FlatBufferBuilder b;
             auto hits=b.CreateVectorOfStructs(decoder.hits);
             fb::FinishTimeframeBuffer(b,fb::CreateTimeframe(b,seq,hits,0x3f));
-            req->send(seq,b.GetBufferPointer(),b.GetSize());
+            if (!req->offer(seq,b.GetBufferPointer(),b.GetSize())) {
+                if (req->dropped==1 || req->dropped%1000==0)
+                    LOG(warn)<<"Monitor skipped="<<req->dropped<<" heartbeat="<<decoder.heartbeat;
+                return true;
+            }
             total+=decoder.hits.size();
-            LOG(debug)<<"MXTF_ACK "<<Json{{"heartbeat_id",decoder.heartbeat},{"timeframe_id",seq},
-                                           {"hits",decoder.counts},{"ack",true}}.dump();
+            LOG(debug)<<"MXTF_MONITOR "<<Json{{"heartbeat_id",decoder.heartbeat},{"timeframe_id",seq},
+                                           {"hits",decoder.counts},{"queued",true}}.dump();
             ++seq;
             if(decoder.live && (seq<=32 || seq%100==0)) LOG(info)<<"Live accepted="<<seq<<" hits="<<total;
         } catch (...) {
@@ -282,7 +248,11 @@ class MXTFB : public FairMQDevice {
     void PostRun() override {
         auto active=std::move(req);
         if (active) {
-            active->send(seq);
+            LOG(info)<<"Monitor submitted="<<seq<<" skipped="<<active->dropped;
+            if (!active->finish(seq)) {
+                LOG(error)<<"EICrecon ACK failed; monitor incomplete, acknowledged="<<active->acked.load();
+                return;
+            }
             LOG(info)<<"MXTFB EOS ACK TF="<<seq<<" hits="<<total;
         }
     }
@@ -295,6 +265,7 @@ void addCustomOptions(po::options_description& opts) {
         ("origins",po::value<std::string>()->default_value(""),"six comma-separated synchronized origins")
         ("stream-id",po::value<uint64_t>()->default_value(0),"zero selects NestDAQ run number")
         ("eic-endpoint",po::value<std::string>()->default_value("tcp://127.0.0.1:5569"),"ETZ1 v3 REP endpoint")
+        ("monitor-hwm",po::value<unsigned>()->default_value(0),"inproc XPUB/SUB per-side HWM, 0 uses synchronous REQ")
         ("ack-timeout-ms",po::value<int>()->default_value(3000),"timeout per ZeroMQ operation");
 }
 FairMQDevicePtr getDevice(const FairMQProgOptions&) { return new MXTFB; }
