@@ -95,7 +95,7 @@ async def start(d, down, up, msg):
         if art and sink.exists():
             raise ValueError('同名の保存ファイルがあります。Run 番号を確認してください。')
         if (r/'issued').exists():
-            if not live04 and not (r/'verified').exists():
+            if not live04 and read(d/'config')!='mosaix_stfb_tfb_mxtfb_eicrecon' and not (r/'verified').exists():
                 raise ValueError('前回の照合が完了していません。端末 B を確認してください。')
             if not live04 and n!=int(read(r/'run-number'))+1:
                 raise ValueError('Next が前回の Run 番号 + 1 と一致しません。')

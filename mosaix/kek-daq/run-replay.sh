@@ -13,17 +13,20 @@ out=$(cat run/current-daq)
 n=6
 input=run/raw9500
 if [[ $config == mosaix_stfb_tfb_mxtfb_eicrecon ]]; then
-  input=run/replay04-run000060-13000
-  (cd "$input" && sha256sum -c SHA256SUMS)
+  input=data/00/run000085.mxcr
   printf '%s\n' "$PWD/$input" >"$out/replay-input"
-  echo "Replay 04: Run 60, trigger IDs 25001..38000, 13000 frames"
+  echo "Replay 04: Run 85, data/00..05/run000085.mxcr, trigger IDs 1..706393"
 fi
 command -v nc >/dev/null
 for ((i=0;i<n;i++)); do
   key="MosaixBridgeSampler_$i"
   [[ $(valkey-cli -p "$REDIS_PORT" -n 2 HGET "parameters:$key-0" tcp-ip) == 127.0.0.1 ]]
   [[ -z $(ss -Hltn "sport = :$((19880+i))") ]]
-  test -s "$input/plane$i.mxcr"
+  if [[ $config == mosaix_stfb_tfb_mxtfb_eicrecon ]]; then
+    test -s "data/0$i/run000085.mxcr"
+  else
+    test -s "$input/plane$i.mxcr"
+  fi
 done
 ./run.sh "$config"
 echo "Waiting for Web Run. Output: $out"

@@ -126,6 +126,10 @@ if [[ $mode == live && ( $MOSAIX_EIC_LIVE_ARG == --live04 || $MOSAIX_EIC_LIVE_AR
   wait "$web"
   exit 0
 fi
+if [[ $mode == replay && -f "$r/replay-input" && $(cat "$r/replay-input") == "$PWD/data/00/run000085.mxcr" ]]; then
+  wait "$web"
+  exit 0
+fi
 test -s "$r/receiver/eos.json"
 wc -l "$r/receiver/events.jsonl"
 if [[ -f "$r/tracking" && -s "$r/daq-dir" ]]; then

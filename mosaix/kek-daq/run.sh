@@ -67,7 +67,7 @@ if [[ "$config" == *eicrecon || "$config" == *artemis ]]; then
     echo "Restart the monitors and init.sh for the updated configuration"; exit 2
   fi
   if [[ $config == mosaix_stfb_tfb_mxtfb_eicrecon ]];then
-    [[ $(cat "$out/replay-input") == "$KOBAYASH_DIR/run/replay04-run000060-13000" ]] || exit 2
+    [[ $(cat "$out/replay-input") == "$KOBAYASH_DIR/data/00/run000085.mxcr" ]] || exit 2
     cp "$out/replay-input" "$r/replay-input"
   fi
   echo "$r" > "$out/eic-dir"

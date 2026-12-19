@@ -1,6 +1,6 @@
-# 再生 04　Run 60 のデータを EICrecon で監視する
+# 再生 04　Run 85 のデータを EICrecon で監視する
 
-Run 60 の MXCR → nc → MosaixBridgeSampler → STFB → TFB → MXTFB → EICrecon
+Run 85 の MXCR → nc → MosaixBridgeSampler → STFB → TFB → MXTFB → EICrecon
 
 ## 1　DAQ PC 上で端末を開く
 
@@ -25,10 +25,10 @@ cd /home/spadi/kobayash
 
 復旧後は SHUTDOWN OK と PORTS OK を確認する。まだ BUSY なら起動を中止し、表示されたアドレスとポートを責任者に伝える。起動後は Stop を押しても制御用ポートを使うため、BUSY だけを理由に終了しない。
 
-実機 01 で保存した Run 60 の Trigger ID 25001～38000 を使い、13,000区間を再生する。Web の Next は今回の再生に使う新しい番号。60 に戻さない。次の合計が 324071394 バイトなら進む。
+実機04で保存した Run 85 の元ファイルをそのまま読み込む。コピーは不要。6面のサイズ合計は 1,087,236,258 バイト。6面に共通する最後の Trigger ID 706393 までを送信し、先頭の境界を除く 706,392 フレームを再生する。Web の Next は今回の再生用の新しい番号のままにする。
 
 ```bash
-wc -c run/replay04-run000060-13000/plane{0..5}.mxcr
+wc -c /home/spadi/kobayash/data/0{0..5}/run000085.mxcr
 ```
 
 ## 2　監視用の端末を別に開く
@@ -40,7 +40,7 @@ cd /home/spadi/kobayash
 ./eic.sh
 ```
 
-端末 B に「EICrecon: Run 60 XY offsets」と出たら、Run 60 の位置補正が選ばれている。
+端末 B に「EICrecon: Run 60 XY offsets」と出たら、Run 60 の位置補正が選ばれている。入力は Run 85。
 
 監視担当者は KEK 内の別 PC（監視を許可されたネットワーク）か DAQ PC のブラウザで次を開く。端末 B は DAQ PC 上で動かしたままにする。収集前はヒット分布が空でよい。
 
@@ -110,23 +110,15 @@ Track monitoring disabled と出たら、その画面のデータには飛跡情
 
 ## 5　送信完了を確認し、Web で Stop を押す
 
-端末 A で ./status.sh を数秒おきに実行する。「nc completed Run」に続く番号が今回の番号であり、「Live accepted=13000 hits=1014729」と表示されたことを確認してから Stop に進む。再生04でも MXTFB の表示は Live になる。
-
-Web コントローラー（18083）の Stop を1回押す。全台が Ready に戻り、端末 B に MATCH 13000 Run 60、続いて VERIFIED Run と今回の番号が出るまで待つ。端末 A で次を実行する。
+端末 A で次を実行する。nc completed は送信完了を示す。監視画面で処理が完了したことも確認してから Web コントローラーの Stop を1回押す。相関は監視画面の Correlations で確認する。停止後に解析用のページや CSV は自動生成しない。
 
 ```bash
 ./status.sh
 ```
 
-MXTFB EOS ACK TF=13000 hits=1014729 と TFB END sent=13001 failed=0 pending=0 を確認する。EIC の保存先には receiver/reco.jsonl がある。この構成では元の MXCR は新たに保存しない。1つ目の URL で面どうしの相関を確認する。2つ目の URL でタイルごとの相関係数を CSV で保存する。
-
-http://daq-host:18084/beam.html
-
-http://daq-host:18084/tiles.csv
-
 ## 6　同じ構成で次の Run を始める
 
-終了する場合は手順7に進む。繰り返す場合は端末 A・B を開いたまま、前の結果を記録する。VERIFIED Run が出ない場合や照合失敗時は次に進まず、責任者に連絡する。
+終了する場合は手順7に進む。繰り返す場合は端末 A・B を開いたままにする。
 
 Web の Next が前回の番号＋1、全台が Ready、Service と Instance が両方 all であることを確認する。Init や Reset は押さず、Run を1回押す。監視の切り替え中は押し直さない。
 
