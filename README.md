@@ -1,5 +1,11 @@
 # nestdaq-user-impl
 
+## MOSAIX · ARTEMIS + JSROOT
+
+**[引き継ぎと再現手順（日本語）](mosaix/tanaka/README.ja.md)** · [English handoff](mosaix/tanaka/README.md)
+
+FileSink DQM → ARTEMIS → JSROOT で6面と3D飛跡候補を表示します。Mac + Docker Desktop で実行でき、XQuartz は不要です。以下の旧デモとは起動方法が異なります。
+
 ## KEK PF-AR 2026-12 · MOSAIX replay
 
 Language: [English](mosaix/README.md) | [日本語](mosaix/README.ja.md)

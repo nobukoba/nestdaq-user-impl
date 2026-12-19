@@ -4,6 +4,8 @@ Language: [English](README.md) | [日本語](README.ja.md)
 
 MosaixReplayer × 6 → TimeFrameBuilder × 1 → MXTFB × 1 → EICrecon (MXTF / ETZ1 v3)
 
+[田中さんのC++ STFBから標準TFB・MXTFB・EICreconまで実TRIGGERで接続する手順](tanaka/README.ja.md) · Mac + Docker Desktop
+
 ## 12月17日 19時32分54秒の実TRIGGER版（9,500区間）
 
 リポジトリ直下で実行します。MacとLinuxで共通です。Python 3.9以上とcurlで[6面ZIP](https://drive.google.com/file/d/15JnWWmA3J06Y-7s6tap1elknSV0ZYf6B/view)を取得し、SHA-256検査後、新規ディレクトリに6本を無改変で展開します。

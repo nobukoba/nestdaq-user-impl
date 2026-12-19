@@ -1,0 +1,137 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOSAIX | ARTEMIS · JSROOT</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f6;color:#132b40;font:14px system-ui;font-variant-numeric:tabular-nums}
+header,nav,section,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{background:#10283d;color:white;padding:14px 20px;justify-content:space-between}strong{letter-spacing:1px;font-size:18px}header small{color:#a8c0d3;margin-left:10px}#state{color:#71ecd0;font-weight:600}main{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}article{min-width:0;border:1px solid #d3dee7;border-radius:10px;background:white;overflow:hidden}section{padding:12px 14px;justify-content:space-between;border-bottom:1px solid #edf2f6}h2{font-size:16px;margin:0}b{color:#00746e}nav,footer{padding:7px 12px}footer{color:#46627a;font-size:12px}#plots,#space{width:100%;height:clamp(320px, min(38vw,58vh),880px)}
+select,button{padding:5px 8px;border:1px solid #b4c9d8;border-radius:5px;background:#f7fafc;color:#143653;cursor:pointer}button:hover{background:#d9f3f0}input{flex:1;min-width:70px;accent-color:#00746e}#detail{color:#9e3616;padding:2px 14px 8px}#error{color:#b42e19}a{color:#065c84}
+@media(max-width:900px){main{grid-template-columns:1fr;padding:6px;gap:6px}#plots{height:62vw}#space{height:max(315px,65vw)}header{padding:10px}header small{display:none}}
+#controls{background:#dce7ef;padding:7px 12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#controls[hidden]{display:none}#play{background:#006f68;color:white;min-width:82px}#seek{min-width:70px}
+body.replay footer:empty{display:none}
+@media(max-width:900px){body.replay #plots{height:min(54vw,30vh)}body.replay #space{height:min(55vw,32vh)}body.replay footer,body.replay article:first-child nav{display:none}body.replay section,body.replay nav{padding:3px 7px;gap:4px}body.replay h2{font-size:13px}body.replay header{padding:5px 10px}body.replay select,body.replay button{padding:3px}body.replay #detail{font-size:12px}}
+</style>
+<header><div><strong>MOSAIX</strong><small>KEK PF-AR　/　FileSink DQM　·　ARTEMIS + JSROOT</small></div><span id="state">接続中</span></header>
+<div id="controls" hidden><button id="play">一時停止</button><button id="restart">最初から</button><input type="range" id="seek" min="0" value="0" aria-label="再生位置"><select id="speed" aria-label="再生速度"><option value="2">0.5×</option><option value="1" selected>1×</option><option value=".5">2×</option></select><label><input style="min-width:0" type="checkbox" id="loop" checked>繰返し</label></div>
+<main>
+<article><section><h2>6面ヒット分布</h2><b id="total"></b></section>
+<div id="plots"></div><footer>マスク前・8 × 8 画素単位　灰色は DATA なし、白はヒットなし</footer>
+<nav><a href="/tracks/planes.html">分布を拡大</a></nav>
+</article>
+<article><section><h2>3D 飛跡候補</h2><b id="stats"></b></section>
+<nav><select id="range" aria-label="区間"><option value="all">全区間</option><option value="test">後半・検証用</option><option value="train">前半・位置補正用</option></select>
+<select id="amount" aria-label="本数"><option value="50">直近50本</option><option value="1">選択した1本</option><option value="9999">全候補</option></select><button id="reset">視点を戻す</button></nav>
+<nav><label><input style="min-width:0" type="checkbox" id="wire" checked> タイル境界</label></nav>
+<div id="space"></div>
+<nav><button id="prev">◀</button><input type="range" aria-label="飛跡候補" min="0" max="0" value="0" id="pick"><button id="next">▶</button><button id="live">最新を追尾</button></nav>
+<div id="detail"></div><footer>赤は選択中の重心と直線。ドラッグで回転、ホイールで拡大縮小。<br>ビーム方向 Z 順に P1・P0・P2・P3・P4・P5。暫定配置、各軸の縮尺は異なります。</footer></article></main>
+<footer id="error"></footer>
+<script type="module">
+import {parse,draw,redraw,cleanup,resize} from '/jsrootsys/modules/main.mjs';
+const $=id=>document.getElementById(id), pick=$('pick');
+let data='', painter, follow=true, busy=false, queued=false, reset=false, dragging=false;
+$('wire').onchange=render;
+async function render(){
+ if(!data)return;
+ if(busy||dragging){queued=true;return}
+ busy=true;queued=false;
+ try{
+ const obj=parse(data), list=obj.fPrimitives, rows=[], mode=$('range').value;
+ let total=0;
+ for(let i=0;i<list.arr.length;i++){
+   const mark=list.arr[i];if(mark._typename!=='TPolyMarker3D')continue;
+   const [id,w,e]=mark.fName.split(' '); total++;
+   if(mode==='all'||(Number(id)>=47086)===(mode==='test'))rows.push({id,w,e,i});
+ }
+ pick.max=Math.max(0,rows.length-1);if(follow)pick.value=pick.max;
+ const idx=+pick.value,t=rows[idx], amount=+$('amount').value;
+ const end=amount===9999?rows.length:idx+1;
+ const show=new Set();
+ for(const r of rows.slice(Math.max(0,end-amount),end)){show.add(r.i);show.add(r.i-1)}
+ if(t){
+   Object.assign(list.arr[t.i],{fMarkerColor:2,fMarkerSize:1.6});
+   Object.assign(list.arr[t.i-1],{fLineColor:2,fLineWidth:3});
+ }
+ const keep=list.arr.map((o,i)=>(o.fUniqueID>=1000&&o.fUniqueID<1072)?$('wire').checked:show.has(i)||!(o._typename==='TPolyMarker3D'||(o._typename==='TPolyLine3D'&&o.fN===2)));
+ list.arr=list.arr.filter((o,i)=>keep[i]);list.opt=list.opt.filter((o,i)=>keep[i]);
+ const fp=painter?.getFramePainter(), pos=reset?null:fp?.camera?.position.clone(), target=fp?.control?.target.clone();
+ reset=false;
+ if(painter)cleanup('space');
+ painter=await draw('space',obj);
+ const frame=painter.getFramePainter();
+ if(!frame?.camera)throw Error('3D 描画を初期化できません');
+ if(pos){frame.camera.position.copy(pos);if(target)frame.control.target.copy(target);frame.control.update();frame.render3D(0)}
+ $('stats').textContent=obj.fTitle+'　計 '+total+' 本';
+ $('detail').textContent=t?(idx+1)+' / '+rows.length+'　ID '+t.id+'　窓 '+t.w+'　最大残差 '+t.e+' µm':'この区間の候補を待っています';
+ }catch(e){$('error').textContent=e.message;console.error(e)}
+ finally{busy=false;if(queued&&!dragging)render()}
+}
+$('space').addEventListener('pointerdown',()=>dragging=true,true);
+function release(){dragging=false;if(queued)render()}
+window.addEventListener('pointerup',release,true);window.addEventListener('pointercancel',release,true);
+$('range').onchange=$('live').onclick=()=>{follow=true;render()};
+$('amount').onchange=render;$('reset').onclick=()=>{reset=true;render()};
+pick.oninput=()=>{follow=false;render()};
+$('prev').onclick=()=>{pick.stepDown();pick.oninput()};$('next').onclick=()=>{pick.stepUp();pick.oninput()};
+window.onresize=()=>{resize('plots');resize('space')};
+async function get(name){
+ const r=await fetch('/Objects/MOSAIX/'+name+'/root.json?t='+Date.now(),{cache:'no-store'});
+ if(!r.ok)throw Error('HTTP '+r.status);return r.text()
+}
+async function paint(map,scene){
+ const title=map.match(/MOSAIX\s*\|\s*([^"]+?9500)(?=\s*\|)/);
+ const overview=parse(map), hits=new Map();
+ function count(o){
+   if(o._typename==='TH2D' && /^Plane[0-5]$/.test(o.fName))hits.set(o.fName,o.fEntries);
+   for(const child of o.fPrimitives?.arr??[])count(child);
+ }
+ count(overview);
+ if(hits.size!==6)throw Error("Incomplete plane set");
+ await redraw('plots',overview);
+ $('state').textContent=title?title[1].replaceAll('\\',''):'待機中';
+ $('total').textContent=[...hits.values()].reduce((a,b)=>a+b,0).toLocaleString('en-US')+' hits';
+ if(data!==scene){data=scene;await render()}
+}
+async function update(){
+ try{
+ const [map,scene]=await Promise.all([get('Overview'),get('Tracks')]);
+ await paint(map,scene);
+ if(map.includes('Complete')){
+   if(scene.includes('TF 9500'))return;
+   $('state').textContent='TF 9500 / 9500　飛跡を更新中';
+ }
+ }catch(e){$('state').textContent='再接続中';console.error(e)}
+ setTimeout(update,1000)
+}
+async function replay(){
+ document.body.classList.add('replay');
+ $('controls').hidden=false;
+ const index=await (await fetch('/tracks/replay/index.json')).json(), last=index.length-1;
+ const seek=$('seek');seek.max=last;
+ let playing=true, timer, drawing=false, wanted=0;
+ function stop(on){playing=!on;$('play').textContent=on?'再生':'一時停止';clearTimeout(timer)}
+ async function show(i){
+   clearTimeout(timer);wanted=i;
+   if(drawing)return;
+   drawing=true;
+   try{
+     const response=await fetch('/tracks/replay/'+i+'.json');
+     if(!response.ok)throw Error('HTTP '+response.status);
+     const [map,scene]=await response.json();
+     await paint(JSON.stringify(map),JSON.stringify(scene));
+     $('state').textContent='REPLAY · '+$('state').textContent.replace('Receiving | ','').replace('Waiting | ','');
+     seek.value=i;
+   }catch(e){stop(true);$('error').textContent=e.message}
+   finally{drawing=false}
+   if(wanted!==i)return show(wanted);
+   if(!playing)return;
+   if(i===last&&!$('loop').checked){stop(true);return}
+   timer=setTimeout(()=>{if(i===last)follow=true;show(i===last?0:i+1)},i===last?3500:(i===0?1800:520)*Number($('speed').value))
+ }
+ $('play').onclick=()=>{stop(playing);if(playing)show(wanted===last?0:wanted)};
+ $('restart').onclick=()=>{stop(false);follow=true;show(0)};
+ seek.oninput=()=>{stop(true);show(+seek.value)};
+ await show(0)
+}
+if(new URLSearchParams(location.search).has('replay'))replay().catch(e=>$('error').textContent=e.message);
+else update();
+</script></html>

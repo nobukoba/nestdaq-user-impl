@@ -26,6 +26,8 @@ static uint32_t le32(Bytes p) { return le16(p) | (uint32_t(le16(p+2)) << 16); }
 
 struct Decoder {
     Origins origin{};
+    bool slice=false, initialized=false;
+    uint64_t outsideEmpty=0;
     uint32_t width = 0, heartbeat = 0;
     std::array<std::bitset<12>,6> tiles{};
     std::array<size_t,6> counts{};
@@ -76,7 +78,7 @@ struct Decoder {
     }
 
     void body(Bytes p, size_t left, unsigned layer, uint64_t seq) {
-        if (!seq) {
+        if (!initialized) {
             check(left>=48 && le16(p+10)<=left,"truncated MXCR header");
             auto size=le16(p+10);
             metadata(p,size,layer);
@@ -88,6 +90,10 @@ struct Decoder {
             unsigned kind=le16(p), n=le16(p+2);
             if (kind==2) {
                 check(left==20 && le32(p+4)==heartbeat,"bad closing TRIGGER");
+                if (slice) {
+                    if (!initialized) origin[layer]=le16(p+2);
+                    else check(le16(p+2)==uint16_t(origin[layer]+(seq+1)*width),"TRIGGER width mismatch");
+                }
                 return;
             }
             check(kind==1 || kind==3 || kind==4,"unknown MXCR record");
@@ -99,6 +105,14 @@ struct Decoder {
                 uint16_t local=w-origin[layer]-seq*width;
                 check(tile<12 && tiles[layer][tile] && (le16(p+6)&1) && le32(p+8)==16*tile,
                       "invalid DATA lane");
+                check(!slice || initialized,"unexpected DATA before first trigger");
+                if (slice && local>=width && n==1 && (le16(p+28)&0xf000)==0xe000) {
+                    // Validate and count empty off-window packets. Never remap a hit.
+                    packet(p,n,layer,w,tile,local);
+                    ++outsideEmpty;
+                    p+=size; left-=size;
+                    continue;
+                }
                 check(local<width && seen.insert(12u*local+tile).second,"bad or duplicate window");
                 packet(p,n,layer,w,tile,local);
             }
@@ -114,7 +128,8 @@ struct Decoder {
         auto t=ptr(0);
         check(size(0)==24 && !memcmp(t,"TIMEFRM",8) && le32(t+12)==24 && le32(t+20)==6,"bad TF");
         auto id=le32(t+16);
-        check(!seq || id==heartbeat+1u,"TF ID gap or duplicate");
+        check(!initialized || id==heartbeat+1u,"TF ID gap or duplicate");
+        if (slice && !initialized) check(id==42335,"expected start trigger 42335");
         heartbeat=id;
         hits.clear(); counts.fill(0);
         std::bitset<6> used;
@@ -133,6 +148,7 @@ struct Decoder {
             total+=48+len;
         }
         check(total==le32(t+8),"TF length mismatch");
+        initialized=true;
     }
 };
 
@@ -186,13 +202,17 @@ class MXTFB : public FairMQDevice {
         seq=total=0;
         decoder.width=fConfig->GetProperty<unsigned>("windows");
         check(decoder.width && decoder.width<=65536,"set --windows in 1..65536");
-        std::istringstream in(fConfig->GetProperty<std::string>("origins"));
-        for (unsigned i=0;i<6;++i) {
-            unsigned value;
-            check((in>>value) && value<=65535 && (i==5 || in.get()==','),"expected six comma-separated origins");
-            decoder.origin[i]=value;
+        decoder.slice=fConfig->GetProperty<bool>("run9500");
+        if (decoder.slice) check(decoder.width==12,"run9500 requires 12 windows");
+        else {
+            std::istringstream in(fConfig->GetProperty<std::string>("origins"));
+            for (unsigned i=0;i<6;++i) {
+                unsigned value;
+                check((in>>value) && value<=65535 && (i==5 || in.get()==','),"expected six comma-separated origins");
+                decoder.origin[i]=value;
+            }
+            check(in.peek()==EOF,"extra origin");
         }
-        check(in.peek()==EOF,"extra origin");
         auto stream=fConfig->GetProperty<uint64_t>("stream-id");
         if (!stream) stream=std::stoull(fConfig->GetProperty<std::string>("run_number"));
         req=std::make_unique<Request>(fConfig->GetProperty<std::string>("eic-endpoint"),stream,
@@ -208,6 +228,17 @@ class MXTFB : public FairMQDevice {
         }
         try {
             decoder.convert(parts,seq);
+            if (decoder.slice) {
+                if (decoder.heartbeat==42335) return true;
+                if (decoder.heartbeat==51836) {
+                    check(seq==9500,"unexpected guard");
+                    LOG(info)<<"Guard 51836, outside empty DATA="<<decoder.outsideEmpty;
+                    req->send(seq);
+                    req.reset();
+                    LOG(info)<<"MXTFB EOS ACK TF="<<seq<<" hits="<<total;
+                    return false;
+                }
+            }
             flatbuffers::FlatBufferBuilder b;
             auto hits=b.CreateVectorOfStructs(decoder.hits);
             fb::FinishTimeframeBuffer(b,fb::CreateTimeframe(b,seq,hits));
@@ -224,6 +255,10 @@ class MXTFB : public FairMQDevice {
     }
     void PostRun() override {
         auto active=std::move(req);
+        if (active && decoder.slice) {
+            LOG(error)<<"STOP before guard; incomplete run9500, no EOS";
+            return;
+        }
         if (active) {
             active->send(seq);
             LOG(info)<<"MXTFB EOS ACK TF="<<seq<<" hits="<<total;
@@ -233,6 +268,7 @@ class MXTFB : public FairMQDevice {
 
 void addCustomOptions(po::options_description& opts) {
     opts.add_options()
+        ("run9500",po::bool_switch(),"KEK 9500 slice: start 42335, guard 51836, automatic origins")
         ("windows",po::value<unsigned>()->default_value(0),"fixed windows per TF (required)")
         ("origins",po::value<std::string>()->default_value(""),"six comma-separated synchronized origins")
         ("stream-id",po::value<uint64_t>()->default_value(0),"zero selects NestDAQ run number")

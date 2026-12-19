@@ -4,6 +4,8 @@ Language: [English](README.md) | [日本語](README.ja.md)
 
 MosaixReplayer × 6 → TimeFrameBuilder × 1 → MXTFB × 1 → EICrecon (MXTF / ETZ1 v3)
 
+[Run the recorded triggers through Koki Tanaka’s C++ STFB, stock TFB, MXTFB and EICrecon](tanaka/README.md) · Mac + Docker Desktop
+
 ## December 17 at 19:32:54 with recorded triggers (9,500 intervals)
 
 Run from the repository root on Mac or Linux. Python 3.9+ and curl fetch the [six-plane ZIP](https://drive.google.com/file/d/15JnWWmA3J06Y-7s6tap1elknSV0ZYf6B/view), verify SHA-256 and write six unmodified streams into a new directory.

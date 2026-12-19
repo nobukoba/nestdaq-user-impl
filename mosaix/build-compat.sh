@@ -2,6 +2,9 @@ set -eu
 cd /work
 src=localDetEICrecon/experimental/telescope
 cp /adapter/convert.h "$src/streaming/"
+if [ "${MOSAIX_RUN9500:-0}" = 1 ]; then
+  sed -i '1i#define MOSAIX_RUN9500 1' "$src/streaming/convert.h"
+fi
 flatc --cpp --scoped-enums -o "$src/streaming" /adapter/MosaixTimeframe.fbs
 sed -i '/telescopeFlatBuffer = 1,/a\  mosaixFlatBuffer = 3,' streaming/zeromq/include/TelescopeZmqTransport.h
 sed -i '/if (encoding != PayloadEncoding::none \&\&/a\      encoding != PayloadEncoding::mosaixFlatBuffer \&\&
