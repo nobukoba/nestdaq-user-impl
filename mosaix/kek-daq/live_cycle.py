@@ -53,6 +53,8 @@ def all_ready(d, art):
     keys=['MosaixBridgeSampler_'+str(i) for i in range(planes)]
     keys+=['MosaixSTFB_'+str(i) for i in range(planes)]
     keys+=['TimeFrameBuilder','MXTFB']+(['FileSink'] if art else [])
+    if (d/'parallel-mxcr').exists():
+        keys += [f'MxcrSink_{i}' for i in range(6)]
     for k in keys:
         with (d/(k+'.log')).open('rb') as f:
             f.seek(max(0,os.fstat(f.fileno()).st_size-65536))

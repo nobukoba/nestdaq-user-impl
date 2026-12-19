@@ -37,3 +37,21 @@ link MosaixSTFB_5 out TimeFrameBuilder in
 endpoint MosaixBridgeSampler_5 data type push method bind
 endpoint MosaixSTFB_5 in type pull method connect
 link MosaixBridgeSampler_5 data MosaixSTFB_5 in
+endpoint MosaixBridgeSampler_0 raw type push method bind
+endpoint MxcrSink_0 in type pull method connect
+link MosaixBridgeSampler_0 raw MxcrSink_0 in
+endpoint MosaixBridgeSampler_1 raw type push method bind
+endpoint MxcrSink_1 in type pull method connect
+link MosaixBridgeSampler_1 raw MxcrSink_1 in
+endpoint MosaixBridgeSampler_2 raw type push method bind
+endpoint MxcrSink_2 in type pull method connect
+link MosaixBridgeSampler_2 raw MxcrSink_2 in
+endpoint MosaixBridgeSampler_3 raw type push method bind
+endpoint MxcrSink_3 in type pull method connect
+link MosaixBridgeSampler_3 raw MxcrSink_3 in
+endpoint MosaixBridgeSampler_4 raw type push method bind
+endpoint MxcrSink_4 in type pull method connect
+link MosaixBridgeSampler_4 raw MxcrSink_4 in
+endpoint MosaixBridgeSampler_5 raw type push method bind
+endpoint MxcrSink_5 in type pull method connect
+link MosaixBridgeSampler_5 raw MxcrSink_5 in

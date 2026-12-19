@@ -14,30 +14,15 @@
 #include <string>
 #include <stdexcept>
 #include <array>
-#include <fcntl.h>
-#include <iomanip>
-#include <sstream>
-#include <system_error>
-
 namespace bpo = boost::program_options;
 
 class MosaixBridgeSampler : public fair::mq::Device
 {
 private:
-    int raw = -1;
-    std::string path;
-    uint64_t written = 0;
-    void Save(const uint8_t* ptr, size_t size)
-    {
-        while (size) {
-            auto count = write(raw,ptr,size);
-            if (count<0 && errno==EINTR) continue;
-            if (count<=0) throw std::system_error(count<0?errno:EIO,std::generic_category(),path);
-            ptr+=count;
-            size-=count;
-            written+=count;
-        }
-    }
+    std::string rawChannel;
+    std::string run;
+    uint64_t received = 0;
+    uint64_t rawBytes = 0;
     int dataSocket = -1;
     int listenSocket = -1;
 
@@ -80,17 +65,11 @@ protected:
         totalBytes = 0;
         totalMessages = 0;
 
-        const auto dir=fConfig->GetProperty<std::string>("mxcr-dir");
-        const auto run=fConfig->GetProperty<std::string>("run_number");
-        if(dir.empty() || run.empty() || run.find_first_not_of("0123456789")!=std::string::npos ||
-           std::stoll(run)<1 || raw!=-1) throw std::runtime_error("invalid MXCR destination or Run");
-        std::ostringstream name;
-        name<<dir<<"/run"<<std::setw(6)<<std::setfill('0')<<std::stoll(run)<<".mxcr";
-        path=name.str();
-        written=0;
-        raw=open(path.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0640);
-        if(raw<0) throw std::system_error(errno,std::generic_category(),path);
-        LOG(info)<<"Saving MXCR data to "<<path;
+        run=fConfig->GetProperty<std::string>("run_number");
+        rawChannel=fConfig->GetProperty<std::string>("raw-chan-name");
+        if (rawChannel.empty() || rawChannel==outChannel)
+            throw std::runtime_error("Use distinct raw and STF channels");
+        received=rawBytes=0;
         sockaddr_in addr{};
         addr.sin_family = AF_INET;
         addr.sin_port = htons(port);
@@ -203,18 +182,21 @@ protected:
             return false;
         }
 
-        Save(buffer.data(),static_cast<size_t>(n));
+        // Independent PUSH channels: sharing a channel would load-balance the data.
+        received += n;
+        auto rawMsg = NewMessage(static_cast<size_t>(n));
+        std::memcpy(rawMsg->GetData(),buffer.data(),static_cast<size_t>(n));
+        if (Send(rawMsg,rawChannel,0,5000)<0)
+            throw std::runtime_error("MxcrSink send failed");
+        rawBytes += n;
         auto msg = NewMessage(static_cast<size_t>(n));
 
         std::memcpy(msg->GetData(),
                     buffer.data(),
                     static_cast<size_t>(n));
 
-        if (Send(msg, outChannel) < 0) {
-            LOG(error) << "FairMQ Send failed; "
-                       << "stream may be incomplete";
-            return false;
-        }
+        if (Send(msg,outChannel,0,5000)<0)
+            throw std::runtime_error("STFB send failed");
 
         totalBytes += static_cast<uint64_t>(n);
         ++totalMessages;
@@ -234,11 +216,8 @@ protected:
         CloseSocket(dataSocket);
         CloseSocket(listenSocket);
 
-        int failure=fdatasync(raw)<0 ? errno : 0;
-        if(close(raw)<0 && !failure) failure=errno;
-        raw=-1;
-        if(failure) throw std::system_error(failure,std::generic_category(),path);
-        LOG(info)<<"MXCR closed "<<path<<" saved="<<written<<" forwarded="<<totalBytes;
+        LOG(info)<<"Fanout Run="<<run<<" received="<<received
+                 <<" raw="<<rawBytes<<" forwarded="<<totalBytes;
         LOG(info) << "Total CNS Bridge bytes forwarded: "
                   << totalBytes;
 
@@ -250,7 +229,7 @@ protected:
 void addCustomOptions(bpo::options_description& options)
 {
     options.add_options()
-        ("mxcr-dir",bpo::value<std::string>()->required(),"exclusive raw output folder")
+        ("raw-chan-name",bpo::value<std::string>()->default_value("raw"),"dedicated MxcrSink output")
         ("tcp-mode",
          bpo::value<std::string>()->default_value("server"),
          "TCP mode: server or client")

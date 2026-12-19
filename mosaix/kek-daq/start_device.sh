@@ -19,6 +19,7 @@ if [[ $(cat "$out/config") == live_stfb_tfb_mxtfb_eicrecon ]]; then
   case "$key" in
     MosaixBridgeSampler_[0-5]) binary=MosaixBridgeSampler04;;
     MosaixSTFB_[0-5]) binary=MosaixSTFB04;;
+    MxcrSink_[0-5]) binary=MxcrSink04;;
     MXTFB) binary=MXTFB04;;
   esac
 fi

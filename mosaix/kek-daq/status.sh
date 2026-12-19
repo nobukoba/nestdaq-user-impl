@@ -54,7 +54,11 @@ for i in range(5 if (d/'five-planes').exists() else 6):
  b=last(p,r'bytes forwarded: (\d+)')
  state=last(p,r'state : ([A-Z ]+)')
  if b=='-' and last(p,r'TCP Server listening on (\S+)')!='-': b='listening'
- print('plane',i,state,b)
+ if (d/'parallel-mxcr').exists():
+  sink=d/f'MxcrSink_{i}.log'
+  print('plane',i,state,b,'MxcrSink',last(sink,r'state : ([A-Z ]+)'),'saved',last(sink,r'MXCR bytes saved: (\d+)'))
+ else:
+  print('plane',i,state,b)
 for f,rx in [('nc',r'nc completed'),('TimeFrameBuilder',r'TFB (?:TX|END) [^\n]+'),('MXTFB',r'(?:guard TF|Live accepted=|MXTFB EOS ACK)[^\n]+')]:
  if f=='nc' and replay.exists():continue
  x=last(d/(f+'.log'),rx)

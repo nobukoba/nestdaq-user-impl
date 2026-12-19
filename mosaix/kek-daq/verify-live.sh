@@ -54,13 +54,24 @@ if (d/'config').read_text().strip()=='live_stfb_tfb_mxtfb_eicrecon' and (d/'stor
  for i in range(6 if (d/'six-planes').exists() else 5):
   path=root/f'{i:02d}'/f"run{eos['stream_id']:06d}.mxcr"
   log=d/f'MosaixBridgeSampler_{i}.log'
+  parallel=(d/'parallel-mxcr').exists()
+  def tail(name,pattern):
+   with name.open('rb') as f:
+    f.seek(max(0,f.seek(0,2)-131072))
+    return re.search(pattern,f.read())
   for _ in range(120):
-   with log.open('rb') as f:
-    f.seek(max(0,f.seek(0,2)-65536))
-    m=re.search(rb'MXCR closed '+re.escape(bytes(path))+rb' saved=(\d+) forwarded=(\d+)',f.read())
-   if m:break
+   if parallel:
+    m=tail(d/f'MxcrSink_{i}.log',rb'MXCR closed '+re.escape(bytes(path))+rb' saved=(\d+)')
+    tx=tail(log,rb'Fanout Run=0*'+str(eos['stream_id']).encode()+rb' received=(\d+) raw=(\d+) forwarded=(\d+)')
+    if m and tx:break
+   else:
+    m=tail(log,rb'MXCR closed '+re.escape(bytes(path))+rb' saved=(\d+) forwarded=(\d+)')
+    if m:break
    time.sleep(.25)
-  if not m or not (int(m[1])==int(m[2])==path.stat().st_size>48):
+  if not m or (parallel and not tx):raise SystemExit(f'Missing MXCR close or transfer counts {path}')
+  counts=m.groups()+(tx.groups() if parallel else ())
+  size=path.stat().st_size
+  if size<=48 or any(int(value)!=size for value in counts):
    raise SystemExit(f'MXCR size or close mismatch {path}')
   with path.open('rb') as f:
    if f.read(8)!=b'MXCRAW01':raise SystemExit(f'MXCR header mismatch {path}')

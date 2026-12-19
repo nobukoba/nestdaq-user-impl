@@ -11,7 +11,8 @@ cd /home/spadi/kobayash
 ./status.sh
 ss -Hltn 'sport = :18886'
 d=$(cat run/current-daq)
-grep -E 'TCP Server listening|connection accepted|bytes forwarded|MXCR closed' "$d/MosaixBridgeSampler_5.log" | tail -12
+grep -E 'TCP Server listening|connection accepted|bytes forwarded|Fanout Run' "$d/MosaixBridgeSampler_5.log" | tail -12
+grep -E 'Saving MXCR|bytes saved|MXCR closed' "$d/MxcrSink_5.log" | tail -12
 ```
 
 Web で Running になった後、送信開始前に待ち受けを確認します。実機側の送信先は DAQ PC のセンサー用 IPv4 と TCP 18886 です。送信後は data/05 の今回の MXCR ファイルが増えるか確認します。待ち受けだけでは受信成功を判定できません。0 バイトが続く場合は送信元の IPv4、送信先、Run 番号とログを管理者に伝えてください。

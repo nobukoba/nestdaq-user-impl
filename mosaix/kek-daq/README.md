@@ -2,7 +2,14 @@
 
 [シフト用手順書の目次](docs/README.md) · [保存先・試験記録・バイナリ](docs/APPENDIX.md)
 
-実機04は6面（TCP 18880～18884 と 18886、FEM ID 0～4 と 6）で、6番目は L5 として data/05 に保存します。他の実機は MOSAIX 5面、再生は6面です。Web コントローラーから Run と Stop を操作します。実機の送信開始は全 Sampler の待ち受けを確認してから依頼してください。
+実機04は6面（TCP 18880～18884 と 18886、FEM ID 0～4 と 6）で、6番目は L5 として data/05 に保存します。各 Sampler が STFB と MxcrSink に同じデータを送り、6台の MxcrSink だけが MXCR を保存します。他の実機は MOSAIX 5面、再生は6面です。Web コントローラーから Run と Stop を操作します。実機の送信開始は全 Sampler の待ち受けを確認してから依頼してください。
+
+実機04の並列保存に関しては以下の手順を使います。旧手順の Sampler による直接保存は廃止しました。
+
+1. 展開後に `./container.sh ./build-raw04.sh` で転送専用の MosaixBridgeSampler04 と保存専用の MxcrSink04 を両方ビルドします。起動済みの構成は通常の終了操作を行ってから初期化し直します。
+2. Web で Sampler 6、MxcrSink 6、STFB 6、TFB 1、MXTFB 1 が揃うことを確認します。保存先は従来どおり data/00 ～ data/05 です。
+3. `./attach.sh MxcrSink` で保存ログを確認します。送信を終了し、転送と書き込みが落ち着いてから Stop を押します。
+4. 各面で受信量、両方の転送量、保存量、ファイルサイズが一致すると MXCR MATCH が表示されます。6件揃ったことと終了照合の結果を確認してから次の Run に進みます。
 
 [実機04の TCP 18886 と firewalld の確認手順](docs/live04-firewalld.md)
 
