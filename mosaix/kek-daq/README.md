@@ -4,6 +4,8 @@
 
 実機04は6面（TCP 18880～18884 と 18886、FEM ID 0～4 と 6）で、6番目は L5 として data/05 に保存します。他の実機は MOSAIX 5面、再生は6面です。Web コントローラーから Run と Stop を操作します。実機の送信開始は全 Sampler の待ち受けを確認してから依頼してください。
 
+[実機04の TCP 18886 と firewalld の確認手順](docs/live04-firewalld.md)
+
 | 構成 | 実機 | 再生 |
 |---|---|---|
 | 01 | [面ごとの MXCR](manuals/live_mxcr.md) | [MXCR](manuals/mosaix_mxcr.md) |
