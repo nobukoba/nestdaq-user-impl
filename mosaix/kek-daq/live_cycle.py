@@ -49,7 +49,7 @@ def ready(r, a, n):
     return True
 
 def all_ready(d, art):
-    planes=5 if read(d/'config').startswith('live_') else 6
+    planes=5 if (d/'five-planes').exists() else 6
     keys=['MosaixBridgeSampler_'+str(i) for i in range(planes)]
     keys+=['MosaixSTFB_'+str(i) for i in range(planes)]
     keys+=['TimeFrameBuilder','MXTFB']+(['FileSink'] if art else [])
@@ -65,7 +65,7 @@ def check_raw(d,n):
     if read(d/'config')!='live_stfb_tfb_mxtfb_eicrecon':
         return
     root=folder(d/'storage-dir')
-    for i in range(5):
+    for i in range(6 if (d/'six-planes').exists() else 5):
         dest=root/f'{i:02d}'
         path=dest/f'run{n:06d}.mxcr'
         if not dest.is_dir() or not os.access(dest,os.W_OK|os.X_OK):
@@ -128,13 +128,16 @@ async def start(d, down, up, msg):
         if not (r/'tracking').exists() or read(r/'mode')!=('replay' if replay else 'live'):
             raise ValueError('監視の起動モードを確認してください。')
         if (d/'replay-input').exists(): put(r/'replay-input',read(d/'replay-input'))
+        if (d/'six-planes').exists():
+            for name in ['MXTFB']+[f'MosaixSTFB_{i}' for i in range(6)]:
+                put(r/(name+'-offset'), (d/(name+'.log')).stat().st_size)
         put(r/'tfb-offset',(d/'TimeFrameBuilder.log').stat().st_size)
         put(r/'daq-dir',d)
         put(d/f'monitor-{n:06d}.txt',str(r)+('\n'+str(a) if a else ''))
         (r/'issued').touch(exist_ok=False)
         put(d/'cycle-state',f'Monitors ready for Run {n}')
         await up.send_str(msg)
-        await down.send_str(f'monitor: Run {n} の開始を要求しました。Running と{6 if replay else 5}面の listening を確認してください。')
+        await down.send_str(f'monitor: Run {n} の開始を要求しました。Running と{6 if replay or not art else 5}面の listening を確認してください。')
     except Exception as e:
         if not down.closed: await down.send_str('error: Run を開始できません。'+str(e))
     finally:

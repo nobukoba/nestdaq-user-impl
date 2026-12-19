@@ -31,3 +31,9 @@ link MosaixSTFB_4 out TimeFrameBuilder in
 endpoint MosaixBridgeSampler_4 data type push method bind
 endpoint MosaixSTFB_4 in type pull method connect
 link MosaixBridgeSampler_4 data MosaixSTFB_4 in
+endpoint MosaixSTFB_5 out type push method connect
+endpoint TimeFrameBuilder in type pull method bind
+link MosaixSTFB_5 out TimeFrameBuilder in
+endpoint MosaixBridgeSampler_5 data type push method bind
+endpoint MosaixSTFB_5 in type pull method connect
+link MosaixBridgeSampler_5 data MosaixSTFB_5 in

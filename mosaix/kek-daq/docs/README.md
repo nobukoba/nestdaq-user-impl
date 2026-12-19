@@ -5,7 +5,7 @@
 - [実機 01　各面のデータを MXCR 形式で保存](../manuals/live_mxcr.md)
 - [実機 02　各面のデータを FileSink 形式で保存](../manuals/live_file.md)
 - [実機 03　5面を時間ごとにまとめて保存](../manuals/live_stfb_tfb_file.md)
-- [実機 04　EICrecon で監視し、5面の MXCR を保存](../manuals/live_stfb_tfb_mxtfb_eicrecon.md)
+- [実機 04　EICrecon で監視し、6面の MXCR を保存](../manuals/live_stfb_tfb_mxtfb_eicrecon.md)
 - [実機 05　ARTEMIS と EICrecon で監視・保存](../manuals/live_stfb_tfb_artemis.md)
 - [実機 06　5面の実機データを RCNP の EICrecon で監視](../manuals/live_stfb_tfb_rcnp.md)
 - [実機 07　MOSAIX 5面と TLU を同時に別ファイルへ保存](../manuals/live_stfb_tfb_tlu.md)

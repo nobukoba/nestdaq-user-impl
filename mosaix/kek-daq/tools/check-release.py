@@ -21,7 +21,7 @@ for prefix,count in [('live_',7),('mosaix_',6),('replayer_',3)]:
         params=(config/'params.sh').read_text()
         for ref in re.findall(r"source .\$KOBAYASH_DIR/(configs/\w+/params.sh)",params):params+=(root/ref).read_text()
         planes=set(map(int,re.findall(r'param MosaixBridgeSampler_(\d+)-0',params)))
-        assert planes==set(range(5 if prefix=='live_' else 6)),(config,planes)
+        assert planes==set(range(5 if prefix=='live_' and config.name!='live_stfb_tfb_mxtfb_eicrecon' else 6)),(config,planes)
 for file in [root/'README.md',root/'docs/README.md']:
     for ref in re.findall(r'\]\(([^)]+\.md)\)',file.read_text()):
         assert (file.parent/ref).is_file(),ref

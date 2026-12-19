@@ -21,11 +21,37 @@ for _ in range(120):
  sent=re.findall(r'TFB END sent=(\d+) failed=(\d+) pending=(\d+)',text)
  if sent:break
  time.sleep(.25)
-if not sent or tuple(map(int,sent[-1]))!=(n+1,0,0) or n<1:raise SystemExit('Check TFB and EOS counts')
+if not sent or n<1:raise SystemExit('Check TFB and EOS counts')
+complete,failed,pending=map(int,sent[-1])
+if complete!=n+1:raise SystemExit('TFB and EOS counts differ')
+if (d/'six-planes').exists():
+ def counters(name):
+  offset=int((r/(name+'-offset')).read_text())
+  missing=0
+  count=None
+  with (d/(name+'.log')).open('rb') as log:
+   log.seek(offset)
+   for line in log:
+    m=re.search(rb'(?:TRIGGER|TF) gap .*missing=(\d+)',line)
+    if m:missing+=int(m[1])
+    m=re.search(rb'MosaixSTFB fem=\d+ STF=(\d+)',line)
+    if m:count=int(m[1])
+  return missing,count
+ lost,_=counters('MXTFB')
+ if lost:
+  for i in range(6):
+   missing,count=counters(f'MosaixSTFB_{i}')
+   if count is None or count+missing!=complete+lost:
+    raise SystemExit(f'Unexplained STF count on input {i}')
+  note=f'TRIGGER GAPS: omitted={lost} complete={complete} failed={failed} pending={pending}'
+  print(note,flush=True)
+  (r/'gap-warning').write_text(note+'\n')
+ if failed+pending>lost:raise SystemExit('Unexplained incomplete TFs')
+elif failed or pending:raise SystemExit('Check TFB and EOS counts')
 if sum(1 for _ in (r/'receiver/reco.jsonl').open())!=n:raise SystemExit('Reconstruction count mismatch')
 if (d/'config').read_text().strip()=='live_stfb_tfb_mxtfb_eicrecon' and (d/'storage-dir').exists():
  root=Path((d/'storage-dir').read_text().strip())
- for i in range(5):
+ for i in range(6 if (d/'six-planes').exists() else 5):
   path=root/f'{i:02d}'/f"run{eos['stream_id']:06d}.mxcr"
   log=d/f'MosaixBridgeSampler_{i}.log'
   for _ in range(120):

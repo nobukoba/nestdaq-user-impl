@@ -7,9 +7,9 @@ set -euo pipefail
 cd /home/spadi/kobayash
 case ${1:-} in
   --live|--live04) mode=live; export MOSAIX_EIC_LIVE_ARG=--live04;;
-  --live05|--live-local) mode=live; export MOSAIX_EIC_LIVE_ARG="$1";;
+  --live05|--live05-local|--live-local) mode=live; export MOSAIX_EIC_LIVE_ARG="$1";;
   ""|--replay05) mode=replay;;
-  *) echo "Usage: $0 [--live04|--live|--live05|--live-local|--replay05]"; exit 2;;
+  *) echo "Usage: $0 [--live04|--live|--live05|--live05-local|--live-local|--replay05]"; exit 2;;
 esac
 if [[ ${MOSAIX_CYCLE_CHILD:-0} != 1 ]]; then
   export MOSAIX_MONITOR_MODE="$mode"
@@ -18,14 +18,14 @@ if [[ ${MOSAIX_CYCLE_CHILD:-0} != 1 ]]; then
   exec python3 -B ./live-monitor.py eic
 fi
 extra_bind=""
-if [[ $mode == live && ${MOSAIX_EIC_LIVE_ARG:-} == --live04 ]]; then
+if [[ $mode == live && ${MOSAIX_EIC_LIVE_ARG:-} == --live0[45] ]]; then
   ext=/home/spadi/eic/EICTelescopeOnlineAlignment/build/step1
   addon="$PWD/src/live04-reco"
   for f in "$ext"/{TelescopeStreaming,MosaixParentAudit,MosaixSplitting,MosaixTracking,MosaixMonitoring,libTestbenchBarrelMetadata}.so "$ext/libTestbenchBarrelMetadata.components" "$addon/Live04Reco.so"; do
     [[ -s "$f" ]] || { echo "Missing $f"; exit 2; }
   done
   extra_bind=",$ext:/external04:ro,$addon:/live04-reco:ro"
-  echo "Live 04 EICrecon plugins: $ext"
+  echo "Live ${MOSAIX_EIC_LIVE_ARG#--live} EICrecon plugins: $ext"
 fi
 if [[ $mode == live && -z $extra_bind ]]; then echo "Local EICrecon plugins: $PWD/src/eic/build/daq-monitor"; fi
 for p in 5570 18084; do
@@ -61,9 +61,16 @@ monitor_pid=$!
 sleep 0.3
 kill -0 "$monitor_pid" || { echo 'Failed to start external monitor' >&2; exit 1; }
 echo "Web monitor http://daq-host:18084/"
-python3 src/eic/visualization/mosaix/server.py --snapshots "$r/snapshots" --port 18084 >"$r/web.log" 2>&1 &
+dashboard=src/eic/visualization/mosaix/server.py
+if [[ -n $extra_bind ]]; then
+  dashboard=external-dashboard.py
+  echo "Web dashboard: /home/spadi/eic (Statistics)"
+fi
+python3 -B "$dashboard" --snapshots "$r/snapshots" --port 18084 >"$r/web.log" 2>&1 &
 web=$!
 trap 'kill "$web" 2>/dev/null || true' EXIT
+sleep 0.4
+kill -0 "$web" || { cat "$r/web.log" >&2; exit 1; }
 echo "Snapshots: $r"
 apptainer exec --cleanenv --env "KOBAYASH_DAQ_OWNER=$KOBAYASH_DAQ_OWNER" --bind "$PWD/src/eic:/work,$r:/data$extra_bind" --pwd /work opt/eic.sif /opt/local/sbin/entrypoint.sh bash -lc '
 set -e
@@ -128,7 +135,11 @@ if [[ -f "$r/tracking" && -s "$r/daq-dir" ]]; then
          exit 1
        fi ) 2>&1 | tee "$r/cycle-check.log"; then
     touch "$r/verified"
-    echo "VERIFIED Run $(cat "$r/run-number"). Ready for next Web Run."
+    if [[ -s "$r/gap-warning" ]]; then
+      echo "VERIFIED Run $(cat "$r/run-number") WITH DATA LOSS. $(cat "$r/gap-warning")"
+    else
+      echo "VERIFIED Run $(cat "$r/run-number"). Ready for next Web Run."
+    fi
   else
     touch "$r/failed"
     echo "Verification failed. Do not start the next Run." >&2
@@ -138,7 +149,11 @@ elif [[ $mode == live && -s "$r/daq-dir" ]]; then
   [[ $(cat "$r/daq-dir") == "$(cat run/current-daq)" ]] || exit 1
   if ( bash results.sh "$r" && ./verify-live.sh ) 2>&1 | tee "$r/verification.txt"; then
     touch "$r/verified"
-    echo "VERIFIED Run $(cat "$r/run-number"). Ready for next Web Run."
+    if [[ -s "$r/gap-warning" ]]; then
+      echo "VERIFIED Run $(cat "$r/run-number") WITH DATA LOSS. $(cat "$r/gap-warning")"
+    else
+      echo "VERIFIED Run $(cat "$r/run-number"). Ready for next Web Run."
+    fi
   else
     echo "Verification failed. Do not start the next Run." >&2
     touch "$r/failed"

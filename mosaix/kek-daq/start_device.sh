@@ -15,7 +15,13 @@ for ((i=0;i<${#params[@]};i+=2)); do args+=("--${params[i]}" "${params[i+1]}"); 
 [[ -n "${channels[0]:-}" ]] || exit 2
 out=$(cat run/current-daq)
 if [[ $key == MXTFB && $(cat "$out/config") == live_* ]]; then binary=MXTFB5; fi
-if [[ $key == MosaixBridgeSampler_[0-4] && $(cat "$out/config") == live_stfb_tfb_mxtfb_eicrecon ]]; then binary=MosaixBridgeSampler04; fi
+if [[ $(cat "$out/config") == live_stfb_tfb_mxtfb_eicrecon ]]; then
+  case "$key" in
+    MosaixBridgeSampler_[0-5]) binary=MosaixBridgeSampler04;;
+    MosaixSTFB_[0-5]) binary=MosaixSTFB04;;
+    MXTFB) binary=MXTFB04;;
+  esac
+fi
 exec > >(tee "$out/$key.log") 2>&1
 level=info
 if [[ $service == TFB ]]; then level=${TFB_LOG_LEVEL:-debug}; fi

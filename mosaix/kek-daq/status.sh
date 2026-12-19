@@ -19,6 +19,7 @@ if (d/'cycle-state').exists():print((d/'cycle-state').read_text().strip())
 if (d/'live-cycle').exists() and (d/'eic-dir').exists():
  r=Path((d/'eic-dir').read_text().strip())
  if (r/'verified').exists():print('VERIFIED Run', (r/'run-number').read_text().strip())
+ if (r/'gap-warning').exists():print('WITH DATA LOSS', (r/'gap-warning').read_text().strip())
  if (r/'failed').exists():print('CHECK FAILED - inspect terminal B')
 replay=d/'replay-state'
 if replay.exists():
@@ -30,7 +31,7 @@ if (d/'storage-dir').exists():
  print('DATA',store)
  cfg=(d/'config').read_text().strip()
  pattern='0[0-5]/run*.mxcr' if cfg.endswith('_mxcr') or cfg=='live_stfb_tfb_mxtfb_eicrecon' else 'run*.dat' if 'stfb' in cfg else '0[0-5]/run*.dat'
- if cfg.startswith('live_'):pattern=pattern.replace('[0-5]','[0-4]')
+ if (d/'five-planes').exists():pattern=pattern.replace('[0-5]','[0-4]')
  files=[p for p in store.glob(pattern) if p.stem[3:].isdigit() and int(p.stem[3:])>=int((d/'initial-run-number').read_text())]
  if files:
   n=max(int(p.stem[3:]) for p in files)
@@ -48,7 +49,7 @@ if (d/'storage-dir').exists():
 for k in ['eic','art']:
  if (d/(k+'-dir')).exists():print(k.upper(),(d/(k+'-dir')).read_text().strip())
 live=(d/'config').exists() and (d/'config').read_text().startswith('live_')
-for i in range(5 if live else 6):
+for i in range(5 if (d/'five-planes').exists() else 6):
  p=d/f'MosaixBridgeSampler_{i}.log'
  b=last(p,r'bytes forwarded: (\d+)')
  state=last(p,r'state : ([A-Z ]+)')

@@ -12,6 +12,8 @@ if ('track_summary' not in meta or meta['run_numbers']!={n:count} or meta['timef
 entries=meta['entries']
 print('Tracking: PhysicsEvents',int(entries['tracks_per_event']),'Resolved tracks',int(entries['track_chi2']))
 if (r/'mode').read_text().strip()=='live':
+    if (d/'six-planes').exists() and meta.get('active_layer_mask')!=63:
+        raise SystemExit('Expected L0-L5 in EICrecon')
     if (d/'five-planes').exists() and meta.get('active_layer_mask')!=31:
         raise SystemExit('Expected P0-P4 in EICrecon')
     sys.exit(0)

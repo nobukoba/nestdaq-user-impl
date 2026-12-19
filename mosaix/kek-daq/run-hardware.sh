@@ -17,8 +17,10 @@ case ${2:-live} in
  --loopback-test) export DAQ_BIND=127.0.0.1 DAQ_PORT=19880;;
  *) exit 2;;
 esac
-for i in {0..4}; do
- port=$((DAQ_PORT+i))
+inputs=(0 1 2 3 4)
+if [[ $config == live_stfb_tfb_mxtfb_eicrecon ]]; then inputs+=(6); fi
+for i in "${!inputs[@]}"; do
+ port=$((DAQ_PORT+inputs[i]))
  [[ -z "$(ss -Hltn "sport = :$port")" ]] || { echo "TCP port $port occupied"; exit 2; }
  echo "plane$i -> $DAQ_BIND:$port"
 done
@@ -33,11 +35,13 @@ case $config in
    if [[ $config == live_stfb_tfb_artemis ]]; then expected=--live05; fi
    r=$(cat "$RUN_DIR/current-eic" 2>/dev/null || true)
    arg=$(cat "$r/live-arg" 2>/dev/null || true)
-   if [[ $arg != "$expected" && ! ( $expected == --live04 && $arg == --live-local ) ]]; then
+   local_arg=--live-local
+   if [[ $expected == --live05 ]]; then local_arg=--live05-local; fi
+   if [[ $arg != "$expected" && $arg != "$local_arg" ]]; then
      echo "Monitor mismatch. Finish the previous session, then run ./eic.sh $expected in terminal B." >&2
      exit 2
    fi
-   if [[ $arg == --live04 && ! -s $r/external04 ]]; then echo "External EICrecon plugins not selected" >&2; exit 2; fi
+   if [[ $arg == "$expected" && ! -s $r/external04 ]]; then echo "External EICrecon plugins not selected. Restart with ./eic.sh $expected or ./eic.sh $local_arg" >&2; exit 2; fi
    echo "EICrecon monitor: $arg"
    ;;
 esac

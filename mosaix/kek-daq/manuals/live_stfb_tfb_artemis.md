@@ -40,9 +40,9 @@ cd /home/spadi/kobayash
 ./eic.sh --live05
 ```
 
-端末 B に「EICrecon: Run 60 XY offsets」と出たら、Run 60 の位置補正が選ばれている。端末 C でも「ARTEMIS: Run 60 XY offsets」を確認する。
+端末 B に Live 05 EICrecon plugins と /home/spadi/eic/EICTelescopeOnlineAlignment/build/step1 が表示されることを確認する。従来版を使う場合は、上のコマンドを ./eic.sh --live05-local に替え、Local EICrecon plugins の表示を確認する。端末 C の ARTEMIS の起動手順は共通。端末 B に「EICrecon: Run 60 XY offsets」と出たら、Run 60 の位置補正が選ばれている。端末 C でも「ARTEMIS: Run 60 XY offsets」を確認する。
 
-監視担当者は KEK 内の別 PC（監視を許可されたネットワーク）か DAQ PC のブラウザで次を開く。端末 B は DAQ PC 上で動かしたままにする。収集前はヒット分布が空でよい。
+監視担当者は KEK 内の別 PC（監視を許可されたネットワーク）か DAQ PC のブラウザで次を開く。端末 B は DAQ PC 上で動かしたままにする。外部版では Statistics を押して受信数と処理数を確認できる。開始前の Waiting for run statistics は正常。古い画面なら Ctrl + F5 で再読み込みする。
 
 http://daq-host:18084/
 
@@ -112,9 +112,9 @@ TFB のログ画面で sources=5/5 と sent の増加を確認する。表示は
 
 18084 のタブで5面のヒット分布が更新されることを確認する。5957 のタブで面ごとの分布と3次元の飛跡候補も確認する。分布が変わらなければ、端末 A の ./status.sh と端末 B・C のエラーを確認する。 ARTEMIS は5面すべてを通る直線候補を表示する。
 
-Run 中は Correlations を押す。L0～L4 の全10組、計20枚が並ぶ。L5 の Inactive は正常。各組の左が X、右が Y の相関。L3 と L4 を見るときは L3 × L4 までスクロールし、図を押して拡大する。
+Run 中に Correlations を押す。外部版（--live05）では L0 と L1～L4 の相関を X・Y 別に確認できる。L5 の Inactive は正常。L3 × L4 を含む全10組が必要なら、手順2の起動コマンドを ./eic.sh --live05-local に替えて従来版を使う。
 
-Tracks を押し、Run ID と Resolved tracks（採用飛跡数）を確認する。飛跡が採用されると、橙の点が測定位置、緑の線が ACTS のフィット位置として X・Y 別に表示される。Pause を押すと画面を固定できる。直近32本から飛跡を選び、Resume で自動更新に戻す。0本の場合は飛跡図が空でよい。ARTEMIS の3次元候補とは判定条件が異なる。
+Tracks を押し、Run ID と Resolved tracks（採用飛跡数）を確認する。外部版には飛跡数や残差の分布が表示される。直近32本の個別の飛跡図は従来版でのみ表示される。
 
 Track monitoring disabled と出たら、その画面のデータには飛跡情報がない。今回の Run ID と端末 B の表示を確認する。古い画面なら再読み込みする。収集中に監視端末を閉じない。
 

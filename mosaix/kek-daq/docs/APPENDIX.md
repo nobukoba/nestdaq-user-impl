@@ -2,7 +2,7 @@
 
 ## 構成の選び方と過去の試験結果（P5 を外す前の6面試験）
 
-現在の実機01～07は P0～P4 の5面で動作する。TCP 18880～18884 に送信し、TFB は sources=5/5 を確認する。再生01～06は6面を維持する。以下の6面試験は変更前の記録。
+実機04は TCP 18880～18884 と 18886 の6面。18885 は使わない。TFB の sources=6/6 を確認する。実機01～03・05～07 の MOSAIX 入力は5面、再生01～06は6面。
 
 2026年12月19日、実機用5構成を DAQ PC 内のループバックで、再生5構成を保存ファイルの自動送信で検証した。10通りとも daq-webctl の WebSocket で Run・Stop を実行し、一括終了まで確認した。実センサーと遠隔画面でのボタン操作は未試験。
 
@@ -12,7 +12,7 @@
 
 03　6面をまとめた時間フレームを保存する。9,502 TF から復元した6面のデータが入力と一致。
 
-04　EICrecon で Web 監視　｜　9,500 Timeslice、499,817 ヒット。元の6面との照合に合格。実機04の MXCR 保存は独立した Web 制御環境で Run 68 の各面先頭約1.1 MB を2回送信し、5面で入力・保存・転送が一致した。実機と EICrecon を含む同時収集は未試験。
+04　EICrecon で Web 監視　｜　9,500 Timeslice、499,817 ヒット。元の6面との照合に合格。実機04の MXCR 保存は独立した Web 制御環境で Run 68 の各面先頭約1.1 MB を2回送信し、5面で入力・保存・転送が一致した。実機と EICrecon を含む同時収集は未試験。 実機04の6面分離試験では Run 60 の抜粋から FEM ID 6 の Trigger 25031 を除き、25032 以降の処理継続と6ファイルの一致を確認した。EICrecon までの試験は99 TF、7,943ヒット、採用飛跡0本。停止時は TFB の pending=1。実機からの送信は未試験。
 
 05　ARTEMIS と EICrecon を同時監視。FileSink と DQM のデータが一致した。実機用の試験で 241,073,044 バイト、再生で 241,098,340 バイト。どちらも直線候補410本。
 
@@ -188,9 +188,9 @@ exp-config の endpoint、link、param と5本の基本スクリプトを使用�
 
 5面まとめて　/home/spadi/kobayash/data/00/run000044.dat
 
-実機 04　EICrecon 監視と面別の MXCR 保存（5ファイル）
+実機 04　EICrecon 監視と面別の MXCR 保存（6ファイル）
 
-保存先は /home/spadi/kobayash/data/00/ ～ /home/spadi/kobayash/data/04/。Run 71 なら各フォルダーに run000071.mxcr ができる。Empty を含む TCP 受信データを STFB の処理前に保存する。同名ファイルが1つでもある場合は開始しない。既存ファイルを削除せず Run 番号を確認する。
+保存先は /home/spadi/kobayash/data/00/ ～ /home/spadi/kobayash/data/05/。6番目の入力は FEM ID 6 でも data/05/ に保存する。ファイル名は run と6桁の Run 番号に .mxcr を付けたもの。Empty を含む TCP 受信データを STFB の処理前に保存する。同名ファイルが1つでもある場合は開始しない。既存ファイルを削除せず Run 番号を確認する。
 
 実機 05　ARTEMIS と EICrecon で監視・保存（1ファイル）
 
@@ -290,11 +290,11 @@ Web の Auto increment at RUN-Stop で番号が進む。初期化だけでは進
 
 /home/spadi/kobayash/kek_geometry.py が田中さんの mosaix/tanaka/tracks.py に合わせて面順 P1 → P0 → P2 → P3 → P4 → P5、上流からの距離 0、49、106、260、318、374 mm を設定する。ビーム方向は全体 X（原点から150 mmを加算）。画素ピッチは22.8 × 20.8 µm。タイル6～11は行方向を反転する。
 
-実機の有効面は P1 → P0 → P2 → P3 → P4 の5面。実機04～06は /home/spadi/kobayash/opt/bin/MXTFB5 が有効面マスク 0x1F を送る。実機05では opt/libMosaixStore5.so と src/artemis5/tracks.py を使用し、P0 の前後1窓で5面直線を求める。最大残差は200 µm。再ビルドは spadi-devel-full 内で /home/spadi/kobayash/build-five.sh を実行する。
+実機04は6面で有効面マスクは 0x3F。実機05・06は /home/spadi/kobayash/opt/bin/MXTFB5 が有効面マスク 0x1F を送る。実機05では opt/libMosaixStore5.so と src/artemis5/tracks.py を使用し、P0 の前後1窓で5面直線を求める。最大残差は200 µm。再ビルドは spadi-devel-full 内で /home/spadi/kobayash/build-five.sh を実行する。
 
-実機04専用の Sampler は /home/spadi/kobayash/opt/bin/MosaixBridgeSampler04。ソースは /home/spadi/kobayash/src/MosaixBridgeSampler04.cxx。再ビルドは spadi-devel-full 内で /home/spadi/kobayash/build-raw04.sh を実行する。
+実機04専用の Sampler は /home/spadi/kobayash/opt/bin/MosaixBridgeSampler04。ソースは /home/spadi/kobayash/src/MosaixBridgeSampler04.cxx。再ビルドは spadi-devel-full 内で /home/spadi/kobayash/build-raw04.sh を実行する。 実機04の STFB と MXTFB は /home/spadi/kobayash/opt/bin/ の MosaixSTFB04 と MXTFB04。ソースは /home/spadi/kobayash/src/live04-six/。再ビルドは spadi-devel-full 内で /home/spadi/kobayash/build-live04-six.sh を実行する。
 
-実機04の ./eic.sh --live04（--live も同じ）は Apptainer の opt/eic.sif から /home/spadi/eic/EICTelescopeOnlineAlignment/build/step1 を読み取り専用で参照する。TelescopeStreaming、MosaixParentAudit、MosaixSplitting、MosaixTracking、MosaixMonitoring の5プラグインを使用する。終了照合に必要な receiver/reco.jsonl は /home/spadi/kobayash/src/live04-reco/Live04Reco.so が作成する。分離試験では5面の13,000 TF、249,554ヒット、飛跡5本を確認した。実機入力での外部版の通し試験は未実施。
+実機04の ./eic.sh --live04（--live も同じ）と実機05の ./eic.sh --live05 は Apptainer の opt/eic.sif から /home/spadi/eic/EICTelescopeOnlineAlignment/build/step1 を読み取り専用で参照する。TelescopeStreaming、MosaixParentAudit、MosaixSplitting、MosaixTracking、MosaixMonitoring の5プラグインを使用する。終了照合に必要な receiver/reco.jsonl は /home/spadi/kobayash/src/live04-reco/Live04Reco.so が作成する。分離試験では5面の13,000 TF、249,554ヒット、飛跡5本を確認した。実機入力での外部版の通し試験は未実施。
 
 実機04～06と再生04は /home/spadi/kobayash/alignment/run60_mm.txt を使用する。Run 60 の Trigger ID 25001～31500 から求めた面ごとの平行移動量（mm）。回転補正は適用しない。実機05では EICrecon と ARTEMIS の飛跡・3Dタイル境界に同じ補正を適用する。再生05・06は別の入力データに合わせ、 src/artemis/offsets_mm.txt を使う。
 
@@ -356,7 +356,7 @@ EICrecon の時刻は TF 内の相対窓で照合。今回の MXTF 受信では 
 
 ## H　実機用スクリプトの試験範囲と設定の根拠
 
-実機 01～05 は run-hardware.sh が実機の待受アドレスを設定する。ループバック試験では 127.0.0.1 の 19880～19885 を使用した。実機 04・05 は最初のトリガーを開始境界とし、以降は各トリガーで閉じた区間を解析する。新しいランに固定の終了番号は設けない。 実機04・05の連続 Run と03・05の 00 への保存変更は静的確認まで。過去の試験記録は変更前のもの。
+実機 01～05 は run-hardware.sh が実機の待受アドレスを設定する。ループバック試験では 127.0.0.1 の 19880～19885 を使用した。実機 04・05 は最初のトリガーを開始境界とし、以降は各トリガーで閉じた区間を解析する。新しいランに固定の終了番号は設けない。 実機05の連続 Run と03・05の 00 への保存変更は静的確認まで。過去の試験記録は変更前のもの。
 
 実機用の設定は /home/spadi/kobayash/configs/ 以下の live_mxcr、live_file、live_stfb_tfb_file、live_stfb_tfb_mxtfb_eicrecon、live_stfb_tfb_artemis。起動は /home/spadi/kobayash/run-hardware.sh。田中さんの /home/spadi/kek-2026ARTBL11/user/tkoki/cnsbridge_import/ にある start_6samplers.sh、start_6sinks.sh と 20261217 の接続・保存ログを参照した。待受は専用 NIC に限定した。
 

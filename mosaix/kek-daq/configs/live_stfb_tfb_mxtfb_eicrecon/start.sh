@@ -24,6 +24,8 @@ tmux -S "$socket" -f /dev/null new-window -d -t STFB: -n STFB-3 ./start_device.s
 sleep 0.15
 tmux -S "$socket" -f /dev/null new-window -d -t STFB: -n STFB-4 ./start_device.sh MosaixSTFB_4 STFB 4
 sleep 0.15
+tmux -S "$socket" -f /dev/null new-window -d -t STFB: -n STFB-5 ./start_device.sh MosaixSTFB_5 STFB 5
+sleep 0.15
 tmux -S "$socket" list-windows -t STFB
 if [[ -n "${DISPLAY:-}" && "${DAQ_XTERM:-1}" == 1 ]]; then
   xterm -fn fixed -geometry 98x24 -T "NestDAQ | STFB" -e tmux -S "$socket" attach-session -t STFB >"$out/STFB.xterm.log" 2>&1 &
@@ -37,6 +39,8 @@ sleep 0.15
 tmux -S "$socket" -f /dev/null new-window -d -t Sampler: -n Sampler-3 ./start_device.sh MosaixBridgeSampler_3 Sampler 3
 sleep 0.15
 tmux -S "$socket" -f /dev/null new-window -d -t Sampler: -n Sampler-4 ./start_device.sh MosaixBridgeSampler_4 Sampler 4
+sleep 0.15
+tmux -S "$socket" -f /dev/null new-window -d -t Sampler: -n Sampler-5 ./start_device.sh MosaixBridgeSampler_5 Sampler 5
 sleep 0.15
 tmux -S "$socket" list-windows -t Sampler
 if [[ -n "${DISPLAY:-}" && "${DAQ_XTERM:-1}" == 1 ]]; then

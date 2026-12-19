@@ -16,7 +16,14 @@ check_valkey || exit 1
 export out=$(cat "$RUN_DIR/current-daq")
 command -v tmux >/dev/null
 mode=replay
-if [[ $config == live_* ]];then mode=live; touch "$out/five-planes";fi
+if [[ $config == live_* ]];then
+  mode=live
+  if [[ $config == live_stfb_tfb_mxtfb_eicrecon ]]; then
+    touch "$out/six-planes"
+  else
+    touch "$out/five-planes"
+  fi
+fi
 if [[ $config == *_rcnp ]]; then
   [[ -f "$out/rcnp-web" ]] || { echo "Restart with updated init.sh"; exit 2; }
   python3 -B - "$out" "$mode" <<'CHECK'

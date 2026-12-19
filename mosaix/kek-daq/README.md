@@ -2,7 +2,7 @@
 
 [シフト用手順書の目次](docs/README.md) · [保存先・試験記録・バイナリ](docs/APPENDIX.md)
 
-実機では P0～P4、保存データの再生では P0～P5 を使用します。Web コントローラーから Run と Stop を操作します。実機の送信開始は全 Sampler の待ち受けを確認してから依頼してください。
+実機04は6面（TCP 18880～18884 と 18886、FEM ID 0～4 と 6）で、6番目は L5 として data/05 に保存します。他の実機は MOSAIX 5面、再生は6面です。Web コントローラーから Run と Stop を操作します。実機の送信開始は全 Sampler の待ち受けを確認してから依頼してください。
 
 | 構成 | 実機 | 再生 |
 |---|---|---|
@@ -36,12 +36,13 @@
    ./container.sh ./build.sh
    ./container.sh ./build-five.sh
    ./container.sh ./build-raw04.sh
+   ./container.sh ./build-live04-six.sh
    ./eic-build.sh
    ./src/live04-reco/build-live04-reco.sh
    ./check.sh
    ```
 
-4. 実機04の外部版は ./eic.sh --live04 で起動します。別途 /home/spadi/eic/EICTelescopeOnlineAlignment/build/step1 のビルド済みプラグインが必要です。参照した外部ソースのコミットは 7ddd306a85a178ae17260b2b708e1ca9c9ca79bd です。標準版の ./eic.sh --live は patches/eic.patch を適用したローカル版を使用し、全ペアの相関と個別の飛跡を表示します。
+4. 実機04は ./eic.sh --live04、実機05は ./eic.sh --live05 で外部版と Statistics 対応画面を起動します。従来版はそれぞれ --live-local と --live05-local です。別途 /home/spadi/eic/EICTelescopeOnlineAlignment/build/step1 のビルド済みプラグインが必要です。参照した外部ソースのコミットは 7ddd306a85a178ae17260b2b708e1ca9c9ca79bd です。標準版の ./eic.sh --live は patches/eic.patch を適用したローカル版を使用し、全ペアの相関と個別の飛跡を表示します。
 
 5. 再生データと収集ファイルは含みません。再生04では run/replay04-run000060-13000 に plane0.mxcr ～ plane5.mxcr と SHA256SUMS、他の再生では run/raw9500 に6面分を用意します。tools/prepare-run60.cpp は元の Run 60 から 25001～38000 の区間を切り出します。新しい作業用ディレクトリで run60 フォルダーを作って実行してください。analysis/tracking は解析用で、入力 longstream が別途必要です。
 
