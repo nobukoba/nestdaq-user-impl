@@ -30,7 +30,8 @@ for i in {1..120}; do
     if [[ ${MOSAIX_RECORD:-0} == 1 ]]; then
         python3 -B "$here/record.py" "$base" "$MOSAIX_SPOOL" &
         recorder=$!
-    elif [[ $(uname) == Darwin ]]; then open "$url" 2>/dev/null || echo "Open manually: $url"; fi
+    fi
+    if [[ $(uname) == Darwin ]]; then open "$url" 2>/dev/null || echo "Open manually: $url"; fi
     bash "$here/run.sh" "$raw"
     for j in {1..120}; do
       if docker logs "$cid" 2>&1 | grep -F 'TF=9500 outsideEmpty=12 hits 60467 7865 70750 13417 21584 325734'; then
@@ -88,7 +89,9 @@ PYROOT
         if [[ -n ${recorder:-} ]]; then
             wait "$recorder"
             docker cp "$MOSAIX_SPOOL/replay" "$cid:/tmp/web/"
-            echo "$base/tracks/monitor.html?replay=1"
+            replay="$base/tracks/monitor.html?replay=1"
+            echo "$replay"
+            if [[ $(uname) == Darwin ]]; then open "$replay" 2>/dev/null || echo "Open manually: $replay"; fi
         fi
         echo "ARTEMIS complete: $url"
         exit 0

@@ -6,30 +6,23 @@
 
 FileSink DQM → ARTEMIS → JSROOT で6面と3D飛跡候補を表示します。Mac + Docker Desktop で実行でき、XQuartz は不要です。以下の旧デモとは起動方法が異なります。
 
-### 初回実行
+### 初回実行と録画用リプレイ（コピペ1回）
 
-Docker Desktop を起動し、空の作業ディレクトリで次のコマンドを実行します。
-
-```bash
-git clone --branch feature/mosaix-artemis-online --single-branch https://github.com/nobukoba/nestdaq-user-impl.git mosaix-online
-cd mosaix-online
-docker ps
-bash mosaix/tanaka/build.sh
-python3 mosaix/run9500.py ../raw-9500
-bash mosaix/tanaka/online.sh ../raw-9500
-```
-
-[統合モニターを開く](http://127.0.0.1:5957/tracks/monitor.html?view=tracks) · [停止・再実行と検証手順](mosaix/tanaka/README.ja.md)
-
-### 録画用リプレイ
-
-ビルドとRAW取得後、同じ `mosaix-online` ディレクトリで実行します。
+Mac で Docker Desktop を起動し、新しい作業フォルダで以下のブロック全体を一度だけターミナルに貼り付けてください。Git、patch、Python 3.9 以上と pip、curl、shasum、RAW 共有元へのアクセスが必要です。
 
 ```bash
-MOSAIX_RECORD=1 bash mosaix/tanaka/online.sh ../raw-9500
+(
+  set -e
+  docker info >/dev/null
+  git clone --branch feature/mosaix-artemis-online --single-branch https://github.com/nobukoba/nestdaq-user-impl.git mosaix-online
+  cd mosaix-online
+  bash mosaix/tanaka/build.sh
+  python3 mosaix/run9500.py ../raw-9500
+  MOSAIX_RECORD=1 bash mosaix/tanaka/online.sh ../raw-9500
+)
 ```
 
-完了後に[繰り返し再生を開く](http://127.0.0.1:5958/tracks/monitor.html?replay=1)。動画の保存には画面収録を使います。
+実RAW再生中は[統合画面](http://127.0.0.1:5958/tracks/monitor.html?view=tracks)、完了後は[繰り返し再生](http://127.0.0.1:5958/tracks/monitor.html?replay=1)を自動で開きます。開かない場合はリンクをクリックしてください。動画保存には画面収録を使います。初回実行はここまでです。
 
 ## 旧デモ · KEK PF-AR 2026-12 · MOSAIX replay
 

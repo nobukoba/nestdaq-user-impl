@@ -4,20 +4,27 @@ Language: [English](README.md) | [日本語](README.ja.md)
 
 ## まず実RAWで動作確認する
 
-対象は KEK PF-AR 2026年12月17日 19時32分54秒の6面・9,500 TFです。Mac で Docker Desktop（linux/amd64 対応）を起動し、Git、patch、Python 3.9 以上と pip、curl、shasum を用意します。XQuartz は不要です。新しい作業ディレクトリで実行してください。
+対象は KEK PF-AR 2026年12月17日 19時32分54秒の6面・9,500 TFです。Mac で Docker Desktop を起動し、新しい作業フォルダで以下のブロック全体を一度だけターミナルに貼り付けてください。Git、patch、Python 3.9 以上と pip、curl、shasum、RAW 共有元へのアクセスが必要です。
 
 ```bash
-git clone --branch feature/mosaix-artemis-online --single-branch https://github.com/nobukoba/nestdaq-user-impl.git mosaix-online
-cd mosaix-online
-docker ps
-bash mosaix/tanaka/build.sh
-python3 mosaix/run9500.py ../raw-9500
-bash mosaix/tanaka/online.sh ../raw-9500
+(
+  set -e
+  docker info >/dev/null
+  git clone --branch feature/mosaix-artemis-online --single-branch https://github.com/nobukoba/nestdaq-user-impl.git mosaix-online
+  cd mosaix-online
+  bash mosaix/tanaka/build.sh
+  python3 mosaix/run9500.py ../raw-9500
+  MOSAIX_RECORD=1 bash mosaix/tanaka/online.sh ../raw-9500
+)
 ```
 
-RAW はリポジトリに含めていません。既に plane0.mxcr ～ plane5.mxcr がある場合は取得行を省き、最後の引数をそのディレクトリに変更します。取得には共有元へのアクセスが必要です。これ以降のコマンドはリポジトリ直下から実行します。
+実RAW再生中は[統合画面](http://127.0.0.1:5958/tracks/monitor.html?view=tracks)、完了後は[繰り返し再生](http://127.0.0.1:5958/tracks/monitor.html?replay=1)を自動で開きます。開かない場合はリンクをクリックしてください。動画保存には画面収録を使います。初回実行はここまでです。
 
-[統合画面を開く](http://127.0.0.1:5957/tracks/monitor.html?view=tracks)。URL の 127.0.0.1 は実行した Mac を指します。再生中に6面の分布と3D候補数が増え、両方が 9500 TF になるまで確認します。最後に端末で ARTEMIS complete を確認します。
+## 入力と接続構成
+
+RAW はリポジトリに含めていません。既に plane0.mxcr ～ plane5.mxcr がある場合は取得行を省き、online.sh の最後の引数をそのディレクトリに変更します。取得には共有元へのアクセスが必要です。これ以降のコマンドはリポジトリ直下から実行します。
+
+録画なしの通常版は[統合画面を開く](http://127.0.0.1:5957/tracks/monitor.html?view=tracks)。URL の 127.0.0.1 は実行した Mac を指します。再生中に6面の分布と3D候補数が増え、両方が 9500 TF になるまで確認します。最後に端末で ARTEMIS complete を確認します。
 
 ```text
 実RAW → feed.py → 田中さんのSTFB（互換パッチ版）×6 → 標準TFB
