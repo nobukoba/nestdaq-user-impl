@@ -2,7 +2,13 @@ Language: [English](README.md) | [日本語](README.ja.md)
 
 # MOSAIX 引き継ぎガイド — ARTEMIS・JSROOT と EICrecon 接続
 
-## まず実RAWで動作確認する
+このページだけで、初回起動から結果の確認、停止、再実行まで進められます。対象は [feature/mosaix-artemis-online](https://github.com/nobukoba/nestdaq-user-impl/tree/feature/mosaix-artemis-online) です。
+
+**確認できること**　実RAWを6面同時に再生し、FileSink の DQM 出力から ARTEMIS の THttpServer を通して、JSROOT のヒット分布と3D飛跡候補を1ページに表示します。同時に MXTFB から EICrecon への全件受信を検査します。
+
+**検証済みの結果**　9,500 TF、499,817 ヒット、直線候補410本。FileSink の保存データと DQM の内容は一致しました。飛跡は Python で計算しています。EICrecon の物理イベント再構成と ACTS は別作業です。
+
+## 初回起動（コピペ1回）
 
 対象は KEK PF-AR 2026年12月17日 19時32分54秒の6面・9,500 TFです。Mac で Docker Desktop を起動し、新しい作業フォルダで以下のブロック全体を一度だけターミナルに貼り付けてください。Git、patch、Python 3.9 以上と pip、curl、shasum、RAW 共有元へのアクセスが必要です。
 
@@ -18,11 +24,24 @@ Language: [English](README.md) | [日本語](README.ja.md)
 )
 ```
 
-実RAW再生中は[統合画面](http://127.0.0.1:5958/tracks/monitor.html?view=tracks)、完了後は[繰り返し再生](http://127.0.0.1:5958/tracks/monitor.html?replay=1)を自動で開きます。開かない場合はリンクをクリックしてください。動画保存には画面収録を使います。初回実行はここまでです。
+実RAW再生中は[統合画面](http://127.0.0.1:5958/tracks/monitor.html?view=tracks)、完了後は[繰り返し再生](http://127.0.0.1:5958/tracks/monitor.html?replay=1)を自動で開きます。開かない場合はリンクをクリックしてください。動画保存には画面収録を使います。この手順では **5958** を使います。下記の 5957 は録画なしで起動した場合専用です。
+
+### 成功の確認・停止・再実行
+
+1. 2D と3D の両方が 9500 TF に到達し、499,817 hits、計410本と表示されることを確認します。端末では `FileSink / DQM MATCH`、`MXTFB EOS ACK`、`ARTEMIS complete` を確認します。
+2. ブラウザで繰り返し再生する間はコンテナを残します。画面が開かない場合は `docker logs --tail 30 mosaix-jsroot-replay` と `docker ps -a` で確認します。リンクは実行した Mac で開いてください。
+3. 終了時は、自分が起動した試験用コンテナであることを確認し、`docker rm -f mosaix-jsroot-replay` で停止・削除します。ホストの保存データは残ります。
+4. 初回コマンドの括弧内の移動は終了時に元に戻ります。再度 RAW から実行する場合は、最初の作業フォルダから次を実行します。
+
+```bash
+(cd mosaix-online && MOSAIX_RECORD=1 bash mosaix/tanaka/online.sh ../raw-9500)
+```
+
+以下は詳細確認用です。初回起動後に残りのコマンドを順番に実行する必要はありません。
 
 ## 入力と接続構成
 
-RAW はリポジトリに含めていません。既に plane0.mxcr ～ plane5.mxcr がある場合は取得行を省き、online.sh の最後の引数をそのディレクトリに変更します。取得には共有元へのアクセスが必要です。これ以降のコマンドはリポジトリ直下から実行します。
+RAW はリポジトリに含めていません。既に plane0.mxcr ～ plane5.mxcr がある場合は取得行を省き、online.sh の最後の引数をそのディレクトリに変更します。取得には共有元へのアクセスが必要です。これ以降は、初回の作業フォルダから `cd mosaix-online` でリポジトリ直下に移って実行します。
 
 録画なしの通常版は[統合画面を開く](http://127.0.0.1:5957/tracks/monitor.html?view=tracks)。URL の 127.0.0.1 は実行した Mac を指します。再生中に6面の分布と3D候補数が増え、両方が 9500 TF になるまで確認します。最後に端末で ARTEMIS complete を確認します。
 
@@ -124,3 +143,12 @@ root -l -b -q 'mosaix/tanaka/Online.C("../run9500/mosaix.dat",true)'
 tracks.py は受信済みの画素から再計算します。hot9500.json は同じ全9500 TFで100回以上の画素、offsets_mm.txt は前半の相対補正です。P5のGTA 2・11も除外します。面順1,0,2,3,4,5、P0基準±1窓、5面・6面最大残差200 µm、P5外挿差300 µm。前半210、後半200候補。重複排除により途中の候補は変動します。EICreconの飛跡ではありません。最終データは build/monitor.*/tracks.json に保存されます。
 
 3D のタイル境界は初期表示で有効です。「タイル境界」で非表示にできます。面と重心に同じ XY 平行移動を適用し、回転補正は含みません。
+
+## 次に引き継ぐ作業
+
+| 項目 | 現状と次の確認 |
+|---|---|
+| ARTEMIS 入力 | [collect.py](collect.py) と [MosaixStore.inc](MosaixStore.inc) が完全な TF を渡します。標準オンライン入力への移行時は欠落、遅延、切断時の本線への影響を評価します。 |
+| 飛跡と位置補正 | [tracks.py](tracks.py) の C++ 移植時は後半200候補の ID・窓・重心を照合します。現在の補正は XY 平行移動のみです。回転と別ランでの精度は未検証です。 |
+| EICrecon | このブランチの判定対象は親 Timeslice です。再構成を統合する際は [build.sh](build.sh) の固定版と相手側のスキーマ、12窓、cellID を照合してください。 |
+| 実機運転 | 現状は有限長の再生試験用です。長時間運転前に保存容量の管理と DQM 停止時の挙動を確認してください。 |
