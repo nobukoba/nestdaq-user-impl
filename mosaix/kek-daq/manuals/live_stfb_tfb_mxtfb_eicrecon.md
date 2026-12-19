@@ -1,10 +1,10 @@
 # 実機 04　EICrecon で監視し、6面の MXCR を保存
 
-P0～P5 → Sampler → STFB → TFB → MXTFB → EICrecon。各 Sampler は受信したデータを面ごとに MXCR ファイルにも書き込む。6番目の入力は設定した FEM ID を TFB まで保持し、MXTFB が L5 に対応付ける。
+**公開版**　Google ドキュメント「NestDAQ 運用手順書」から作成。実行前に `DAQ_HOST` を DAQ PC 名、`SENSOR_IP` を検出器側の DAQ PC のアドレス、`TLU_IP` を TLU のアドレス、`RCNP_HOST` と `RCNP_IP` を RCNP の受信ホスト名と待受アドレスに置き換える。
 
-最初に新しい設定で DAQ を起動する。Web には Sampler 6台、STFB 6台、TFB 1台、MXTFB 1台が表示される。保存は Sampler が行うため、FileSink は表示されない。5面版が動いていた場合は、送信を止めて Web で Stop を押し、Ready を確認してから手順7で一括終了し、手順1から起動し直す。初回は短い Run で6ファイルと監視画面の更新を確認する。
+P0～P5 → Sampler → STFB → TFB → MXTFB → EICrecon。各 Sampler は同じ受信データを STFB と MxcrSink の2系統へ転送する。各面の MXCR ファイルは MxcrSink だけが書き込む。6番目の入力は設定した FEM ID を TFB まで保持し、MXTFB が L5 に対応付ける。 6番目の設定は TCP 18886、FEM ID 6、表示 L5、保存先 data/05。
 
-6番目は TCP 18886 で受信する。configs/live_stfb_tfb_mxtfb_eicrecon/params.sh の MosaixSTFB_5-0 に fem-id 5 または 6 を指定できる。どちらも EICrecon では L5、保存先は data/05。Trigger ID に欠番があると警告を表示して次の揃った TF から続ける。不完全な TF は解析対象外。重複・逆行はエラーになる。
+最初に新しい設定で DAQ を起動する。Web には Sampler 6台、MxcrSink 6台、STFB 6台、TFB 1台、MXTFB 1台が表示される。FileSink は使わない。旧構成が動いていた場合は、送信を止めて Web で Stop を押し、Ready を確認してから手順7で一括終了し、手順1から起動し直す。初回は短い Run で6ファイルと監視画面の更新を確認する。
 
 ## 1　DAQ PC 上で端末を開く
 
@@ -15,7 +15,7 @@ cd /home/spadi/kobayash
 ./check.sh
 ```
 
-daq-host と PORTS OK が出たら、以下の BUSY 対処用の3行は実行せず、「実機からの送信はまだ始めない」へ進む。Avail はディスクの空き容量。
+DAQ_HOST と PORTS OK が出たら、以下の BUSY 対処用の3行は実行せず、「実機からの送信はまだ始めない」へ進む。Avail はディスクの空き容量。
 
 起動前に BUSY が出たら、ポートが使用中。まず ./status.sh と Web 画面で状況を確認する。収集中・他の人が使用中・判断できない場合は終了せず、シフト責任者に確認する。
 
@@ -40,11 +40,11 @@ cd /home/spadi/kobayash
 ./eic.sh --live04
 ```
 
---live は --live04 と同じ外部版を起動する。端末 B に Live 04 EICrecon plugins と /home/spadi/eic/EICTelescopeOnlineAlignment/build/step1 が表示されることを確認する。Run 60 XY offsets と Opened JEventSource が出たら端末 B は開いたままにする。次の Run への自動切替でも同じ版を使う。
+--live は --live04 と同じ外部版を起動する。端末 B に Live 04 EICrecon plugins と /home/spadi/eic/EICTelescopeOnlineAlignment/build/step1 が表示されることを確認する。Run 60 XY offsets と Opened JEventSource が出たら端末 B は開いたままにする。次の Run への自動切替でも同じ版を使う。 外部版では Statistics で受信数と処理数を確認する。開始前の Waiting for run statistics は正常。古い画面が残った場合は Ctrl + F5 で再読み込みする。
 
-監視担当者は KEK 内の別 PC（監視を許可されたネットワーク）か DAQ PC のブラウザで次を開く。端末 B は DAQ PC 上で動かしたままにする。外部版では Statistics を押して受信数と処理数を確認できる。開始前の Waiting for run statistics は正常。古い画面なら Ctrl + F5 で再読み込みする。
+監視担当者は KEK 内の別 PC（監視が許可されたネットワーク）か DAQ PC のブラウザで次を開く。端末 B は DAQ PC 上で動かしたままにする。収集前はヒット分布が空でよい。
 
-http://daq-host:18084/
+`http://DAQ_HOST:18084/`
 
 ## 3　端末 A で収集の準備をする
 
@@ -57,7 +57,7 @@ http://daq-host:18084/
 
 URL が表示されたら、すぐに次のページをブラウザで開く。
 
-https://daq-host:18083/daq-webctl.html
+`https://DAQ_HOST:18083/daq-webctl.html`
 
 まだ機器の一覧が空でもよい。Next が端末 A の Next Run と一致することを確認する。Auto increment at RUN-Stop にチェックを入れ、今回の Run 番号を記録する。番号は手動で変更しない。端末 B の EIC Run とも一致しなければ、先に進まず責任者に連絡する。画面を開いたまま端末 A に戻り、次を入力する。
 
@@ -75,13 +75,13 @@ out=$(cat run/current-daq)
 
 DATA は /home/spadi/kobayash/data。面番号 P0～P5 に対応する 00～05 の下に、Run ごとに1ファイルずつ保存する。例として Run 71 の P0 は data/00/run000071.mxcr。DAQ はログ、EIC は監視結果の場所。今回の Run 番号と各パスを記録する。
 
-機器の種類ごとにログ画面（xterm）が開く。Sampler の画面で Ctrl-b を押して離し、w → 上下キー → Enter で面を切り替える。画面が開かないときは端末 A で ./attach.sh Sampler を実行する。Ctrl-b の後に d で端末 A に戻れる。
+機器の種類ごとにログ画面（xterm）が開く。Sampler の画面で Ctrl-b を押して離し、w → 上下キー → Enter で面を切り替える。画面が開かないときは端末 A で ./attach.sh Sampler を実行する。Ctrl-b の後に d で端末 A に戻れる。保存状況を確認するときは ./attach.sh MxcrSink を実行する。
 
 ## 4　ブラウザで Run を押す
 
 先ほど開いた画面に機器が順に現れる。Service と Instance を両方 all にし、以下の台数がすべて Idle になってから操作する。
 
-Sampler 6、STFB 6、TFB 1、MXTFB 1
+Sampler 6、MxcrSink 6、STFB 6、TFB 1、MXTFB 1
 
 ① Init Device and Connection を押す。全台が Device Ready になったら次へ。
 
@@ -93,11 +93,11 @@ Sampler 6、STFB 6、TFB 1、MXTFB 1
 ./status.sh
 ```
 
-plane 0～5 の6行が listening になったら、実機担当者に送信開始を依頼する。送信先は 203.0.113.10、plane0～4 の順に TCP 18880～18884。6番目は TCP 18886（FEM ID 6、表示は L5）に送る。18885 は使用しない。手動で nc は使わない。
+plane 0～5 の6行が listening になったら、実機担当者に送信開始を依頼する。送信先は SENSOR_IP、plane0～4 の順に TCP 18880～18884。6番目は TCP 18886（FEM ID 6、表示は L5）に送る。18885 は使用しない。手動で nc は使わない。
 
 端末 A で ./status.sh をもう一度実行する。今回の Run の .mxcr が 00～05 の6か所にあり、送信中に各ファイルのバイト数が増えることを確認する。listening のままの面や、0バイトの面があれば、送信担当者に面番号と送信先を伝える。
 
-6番目だけが0バイトのときは、[TCP 18886 の受信とファイアウォールの確認](../docs/live04-firewalld.md)に進む。
+6番目だけが0バイトのときは、[TCP 18886 の受信確認](../docs/live04-firewalld.md)を参照する。
 
 TFB のログ画面で sources=6/6 と sent の増加を確認する。表示は最初の32件と以降100件ごと。画面がなければ ./attach.sh TFB で開く。Ctrl-b の後に d で戻る。
 
@@ -113,7 +113,7 @@ Track monitoring disabled と出たら、その画面のデータには飛跡情
 
 実機担当者に送信停止を依頼する。全6面の送信終了を確認し、./status.sh で転送量と下流の処理が落ち着くまで待つ。
 
-Web コントローラーで Stop を1回押し、全台が Ready に戻るまで待つ。端末 B で MXCR MATCH が6面分出てから、LIVE MATCH と VERIFIED Run が出ることを確認する。MXCR MATCH は保存したサイズと Sampler が転送したバイト数の一致を示す。端末 A で次を実行する。
+Web コントローラーで Stop を1回押し、全台が Ready に戻るまで待つ。端末 B で MXCR MATCH が6面分出てから、LIVE MATCH と VERIFIED Run が出ることを確認する。MXCR MATCH は Sampler の受信量、両系統への転送量、MxcrSink の書き込み量、ファイルサイズの一致を示す。端末 A で次を実行する。
 
 ```bash
 ./status.sh
@@ -121,9 +121,9 @@ Web コントローラーで Stop を1回押し、全台が Ready に戻るま�
 
 VERIFIED Run の番号と TFB END の failed=0、pending=0 を確認する。WITH DATA LOSS は欠番を検出した状態。failed は破棄、pending は停止時点で揃わなかった TF の件数。omitted は MXTFB が検出した欠番数。欠番数と Run 番号を記録し、完全なデータとして扱わない。6面のファイルサイズと EIC の保存先を記録する。EIC の receiver/reco.jsonl に解析結果がある。1つ目の URL で面どうしの相関を確認する。2つ目は数値を保存するための CSV ファイル。
 
-http://daq-host:18084/beam.html
+`http://DAQ_HOST:18084/beam.html`
 
-http://daq-host:18084/tiles.csv
+`http://DAQ_HOST:18084/tiles.csv`
 
 ## 6　同じ構成で次の Run を始める
 

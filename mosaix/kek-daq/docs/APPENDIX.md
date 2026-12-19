@@ -1,5 +1,7 @@
 # Appendix　構成の選び方・試験結果・ファイルの場所
 
+**公開版**　Google ドキュメント「NestDAQ 運用手順書」から作成。実行前に `DAQ_HOST` を DAQ PC 名、`SENSOR_IP` を検出器側の DAQ PC のアドレス、`TLU_IP` を TLU のアドレス、`RCNP_HOST` と `RCNP_IP` を RCNP の受信ホスト名と待受アドレスに置き換える。
+
 ## 構成の選び方と過去の試験結果（P5 を外す前の6面試験）
 
 実機04は TCP 18880～18884 と 18886 の6面。18885 は使わない。TFB の sources=6/6 を確認する。実機01～03・05～07 の MOSAIX 入力は5面、再生01～06は6面。
@@ -12,7 +14,7 @@
 
 03　6面をまとめた時間フレームを保存する。9,502 TF から復元した6面のデータが入力と一致。
 
-04　EICrecon で Web 監視　｜　9,500 Timeslice、499,817 ヒット。元の6面との照合に合格。実機04の MXCR 保存は独立した Web 制御環境で Run 68 の各面先頭約1.1 MB を2回送信し、5面で入力・保存・転送が一致した。実機と EICrecon を含む同時収集は未試験。 実機04の6面分離試験では Run 60 の抜粋から FEM ID 6 の Trigger 25031 を除き、25032 以降の処理継続と6ファイルの一致を確認した。EICrecon までの試験は99 TF、7,943ヒット、採用飛跡0本。停止時は TFB の pending=1。実機からの送信は未試験。
+04　EICrecon で Web 監視　｜　9,500 Timeslice、499,817 ヒット。元の6面との照合に合格。実機04の MXCR 保存は独立した Web 制御環境で Run 68 の各面先頭約1.1 MB を2回送信し、5面で入力・保存・転送が一致した。実機と EICrecon を含む同時収集は未試験。 実機04の6面分離試験では Run 60 の抜粋から FEM ID 6 の Trigger 25031 を除き、25032 以降の処理継続と6ファイルの一致を確認した。EICrecon までの試験は99 TF、7,943ヒット、採用飛跡0本。停止時は TFB の pending=1。実機からの送信は未試験。 MxcrSink 分離後、テスト用 Web コントローラーで連続2 Run を実行し、6面×2回の全12ファイルが送信データと一致した。1回目は EICrecon まで99 TF、2回目はテスト用の応答先で99 TF を確認した。
 
 05　ARTEMIS と EICrecon を同時監視。FileSink と DQM のデータが一致した。実機用の試験で 241,073,044 バイト、再生で 241,098,340 バイト。どちらも直線候補410本。
 
@@ -22,9 +24,9 @@
 
 07（実機のみ）　MOSAIX 6面と TLU を別々に記録する。設定を展開し、TFB の入力が6面だけであることを確認した。上記の試験には含まれず、TLU への接続、保存、Web からの連続 Run は未試験。
 
-現地操作と Chrome Remote Desktop では、どちらも DAQ PC 上で端末とブラウザを開く。KEK 内の別 PC で Web 制御画面を使うには、daq-host の名前解決、TCP 18083 への接続許可、サーバー証明書の信頼設定が必要。監視用の端末 B・C は DAQ PC で起動し、監視担当者は daq-host を名前解決できる PC のブラウザを使う。EICrecon は TCP 18084、ARTEMIS は TCP 5957 を使用する。監視画面は KEK 側のアドレス 192.0.2.10 で読み取り専用。DAQ PC のファイアウォールでは、接続元 許可されたネットワーク から 192.0.2.10 宛てに限り、監視用の2ポートを許可した。再起動後も有効。別 PC から開けない場合は DAQ PC で同じ URL を開き、ネットワーク担当者に接続許可を確認する。
+監視は許可されたネットワークから利用する。Web 制御は TCP 18083、EICrecon は TCP 18084、ARTEMIS は TCP 5957。接続できない場合はホスト名、証明書とアクセス許可を管理者に確認する。
 
-Web 制御の HTTPS・WSS は 0.0.0.0:18083 で待ち受ける。対象は本体、KEK 側、検出器側を含む全 IPv4 インターフェース。ブラウザには daq-host を使う。内部の daq-webctl は 127.0.0.1:18086、専用 Valkey は 127.0.0.1:16381。接続元 IP の制限とパスワード認証は設けていない。接続できる人は誰でも Run・Stop を操作できるため、シフト担当者間で操作する人を決める。今回の監視用設定では Web 制御用の TCP 18083 のルールは変更していない。
+Web 制御画面に接続できる人は Run と Stop を操作できる。接続元を管理し、シフト内で操作担当者を決める。
 
 自己署名証明書を使用する。警告は無視せず、管理者が DAQ PC 上の /home/spadi/kobayash/run/web-private/server.crt を確認する。秘密鍵は持ち出さない。
 
@@ -50,7 +52,7 @@ Web 制御の HTTPS・WSS は 0.0.0.0:18083 で待ち受ける。対象は本体
 
 SPADI イメージとその内部のコマンド
 
-/home/spadi/kek-2026ARTBL11/containers/spadi-devel-full.sif
+現地で使用する spadi-devel-full.sif のパスは担当者に確認する。
 
 /home/spadi/kobayash/opt/spadi-devel-full/
 
@@ -190,7 +192,7 @@ exp-config の endpoint、link、param と5本の基本スクリプトを使用�
 
 実機 04　EICrecon 監視と面別の MXCR 保存（6ファイル）
 
-保存先は /home/spadi/kobayash/data/00/ ～ /home/spadi/kobayash/data/05/。6番目の入力は FEM ID 6 でも data/05/ に保存する。ファイル名は run と6桁の Run 番号に .mxcr を付けたもの。Empty を含む TCP 受信データを STFB の処理前に保存する。同名ファイルが1つでもある場合は開始しない。既存ファイルを削除せず Run 番号を確認する。
+保存先は /home/spadi/kobayash/data/00/ ～ /home/spadi/kobayash/data/05/。6番目の入力は FEM ID 6 でも data/05/ に保存する。ファイル名は run と6桁の Run 番号に .mxcr を付けたもの。MxcrSink は各 Sampler から Empty を含む未加工の TCP 受信データを受け取り、STFB と並行して保存する。同名ファイルが1つでもある場合は開始しない。既存ファイルを削除せず Run 番号を確認する。
 
 実機 05　ARTEMIS と EICrecon で監視・保存（1ファイル）
 
@@ -244,9 +246,10 @@ RCNP の ~/mosaix-rcnp-06/run/replay/run000044/ に保存。receiver/ に解析�
 
 DAQ PC の端末で次の2行を実行する。DATA は収集データの保存先、DAQ はログの場所。実機 07 では TLU DATA も確認する。再生 04・実機 06・再生 06 は監視専用のため DATA は表示されない。
 
+```bash
 cd /home/spadi/kobayash
-
 ./status.sh
+```
 
 Stop 後に、記録した Run 番号とファイル数を確認する。ファイルが足りない、.mxcr が 0 バイト、または .dat が 608 バイト以下の場合は、次の Run を始めず責任者に伝える。旧設定で data/ 直下に保存したファイルは移動していない。
 
@@ -268,7 +271,7 @@ run/current-daq、run/current-eic、run/current-art は、それぞれ最後に�
 
 Web の Auto increment at RUN-Stop で番号が進む。初期化だけでは進まない。次回起動時は保存した次番号と使用済み番号の次の値を比較して大きい方を使う。受信0件でも Run 開始済みなら番号を再利用しない。番号の引き継ぎには /home/spadi/kobayash/numbering.py と run/next-run-number を使う。
 
-実機・再生の構成 02、03、05 と実機 07 の MOSAIX 側では、FileSink の openmode create で同名ファイルへの上書きを防ぐ。実機・再生の構成 01 と実機 07 の TLU 側では、MxcrSink が同名ファイルの有無を確認する。重複した場合は既存ファイルを削除せず、Stop 後に未使用の Run 番号を確認する。
+実機・再生の構成 02、03、05 と実機 07 の MOSAIX 側では、FileSink の openmode create で同名ファイルへの上書きを防ぐ。実機・再生の構成 01 と実機 07 の TLU 側では、MxcrSink が同名ファイルの有無を確認する。重複した場合は既存ファイルを削除せず、Stop 後に未使用の Run 番号を確認する。 実機04では MxcrSink が新規ファイルを排他的に作成し、同名の MXCR を上書きしない。
 
 ## E　再生に使う入力データ
 
@@ -282,17 +285,17 @@ Web の Auto increment at RUN-Stop で番号が進む。初期化だけでは進
 
 上記 raw9500 の元の6面データは以下のディレクトリの plane0_20261217_193254.mxcr ～ plane5_20261217_193254.mxcr。原本は変更していない。
 
-/home/spadi/kek-2026ARTBL11/user/tkoki/cnsbridge_import/received_6planes/
+元データの保管場所は担当者に確認する。
 
 ## F　試験記録
 
 ### 実機・再生 04・05　Tracking と連続 Run の分離試験
 
-/home/spadi/kobayash/kek_geometry.py が田中さんの mosaix/tanaka/tracks.py に合わせて面順 P1 → P0 → P2 → P3 → P4 → P5、上流からの距離 0、49、106、260、318、374 mm を設定する。ビーム方向は全体 X（原点から150 mmを加算）。画素ピッチは22.8 × 20.8 µm。タイル6～11は行方向を反転する。
+/home/spadi/kobayash/kek_geometry.py が既存の mosaix/tanaka/tracks.py に合わせて面順 P1 → P0 → P2 → P3 → P4 → P5、上流からの距離 0、49、106、260、318、374 mm を設定する。ビーム方向は全体 X（原点から150 mmを加算）。画素ピッチは22.8 × 20.8 µm。タイル6～11は行方向を反転する。
 
 実機04は6面で有効面マスクは 0x3F。実機05・06は /home/spadi/kobayash/opt/bin/MXTFB5 が有効面マスク 0x1F を送る。実機05では opt/libMosaixStore5.so と src/artemis5/tracks.py を使用し、P0 の前後1窓で5面直線を求める。最大残差は200 µm。再ビルドは spadi-devel-full 内で /home/spadi/kobayash/build-five.sh を実行する。
 
-実機04専用の Sampler は /home/spadi/kobayash/opt/bin/MosaixBridgeSampler04。ソースは /home/spadi/kobayash/src/MosaixBridgeSampler04.cxx。再ビルドは spadi-devel-full 内で /home/spadi/kobayash/build-raw04.sh を実行する。 実機04の STFB と MXTFB は /home/spadi/kobayash/opt/bin/ の MosaixSTFB04 と MXTFB04。ソースは /home/spadi/kobayash/src/live04-six/。再ビルドは spadi-devel-full 内で /home/spadi/kobayash/build-live04-six.sh を実行する。
+実機04の転送専用 Sampler と保存専用 MxcrSink は /home/spadi/kobayash/opt/bin/ の MosaixBridgeSampler04 と MxcrSink04。ソースは /home/spadi/kobayash/src/ の MosaixBridgeSampler04.cxx と MxcrSink04.cxx。再ビルドは spadi-devel-full 内で /home/spadi/kobayash/build-raw04.sh を実行する。 実機04の STFB と MXTFB は /home/spadi/kobayash/opt/bin/ の MosaixSTFB04 と MXTFB04。ソースは /home/spadi/kobayash/src/live04-six/。再ビルドは spadi-devel-full 内で /home/spadi/kobayash/build-live04-six.sh を実行する。
 
 実機04の ./eic.sh --live04（--live も同じ）と実機05の ./eic.sh --live05 は Apptainer の opt/eic.sif から /home/spadi/eic/EICTelescopeOnlineAlignment/build/step1 を読み取り専用で参照する。TelescopeStreaming、MosaixParentAudit、MosaixSplitting、MosaixTracking、MosaixMonitoring の5プラグインを使用する。終了照合に必要な receiver/reco.jsonl は /home/spadi/kobayash/src/live04-reco/Live04Reco.so が作成する。分離試験では5面の13,000 TF、249,554ヒット、飛跡5本を確認した。実機入力での外部版の通し試験は未実施。
 
@@ -356,29 +359,32 @@ EICrecon の時刻は TF 内の相対窓で照合。今回の MXTF 受信では 
 
 ## H　実機用スクリプトの試験範囲と設定の根拠
 
-実機 01～05 は run-hardware.sh が実機の待受アドレスを設定する。ループバック試験では 127.0.0.1 の 19880～19885 を使用した。実機 04・05 は最初のトリガーを開始境界とし、以降は各トリガーで閉じた区間を解析する。新しいランに固定の終了番号は設けない。 実機05の連続 Run と03・05の 00 への保存変更は静的確認まで。過去の試験記録は変更前のもの。
+実機 01～05 は run-hardware.sh が実機の待受アドレスを設定する。ループバック試験では localhost の 19880～19885 を使用した。実機 04・05 は最初のトリガーを開始境界とし、以降は各トリガーで閉じた区間を解析する。新しいランに固定の終了番号は設けない。 実機05の連続 Run と03・05の 00 への保存変更は静的確認まで。過去の試験記録は変更前のもの。
 
-実機用の設定は /home/spadi/kobayash/configs/ 以下の live_mxcr、live_file、live_stfb_tfb_file、live_stfb_tfb_mxtfb_eicrecon、live_stfb_tfb_artemis。起動は /home/spadi/kobayash/run-hardware.sh。田中さんの /home/spadi/kek-2026ARTBL11/user/tkoki/cnsbridge_import/ にある start_6samplers.sh、start_6sinks.sh と 20261217 の接続・保存ログを参照した。待受は専用 NIC に限定した。
+実機用の設定は /home/spadi/kobayash/configs/ 以下の live_mxcr、live_file、live_stfb_tfb_file、live_stfb_tfb_mxtfb_eicrecon、live_stfb_tfb_artemis。起動は /home/spadi/kobayash/run-hardware.sh。既存の start_6samplers.sh、start_6sinks.sh と接続・保存ログを参照した。待受は専用 NIC に限定した。
 
-実機07 は /home/spadi/kobayash/configs/live_stfb_tfb_tlu/ から実機03の設定を読み込む。Web の TLUSampler は /home/spadi/kobayash/opt/bin/MosaixBridgeSampler、TLUFileSink は /home/spadi/kobayash/opt/bin/MxcrSink。Run ごとに TCP クライアントとして 203.0.113.11:24 に接続する。
+実機07 は /home/spadi/kobayash/configs/live_stfb_tfb_tlu/ から実機03の設定を読み込む。Web の TLUSampler は /home/spadi/kobayash/opt/bin/MosaixBridgeSampler、TLUFileSink は /home/spadi/kobayash/opt/bin/MxcrSink。Run ごとに TCP クライアントとして TLU_IP:24 に接続する。
 
 ### RCNP の初回準備（実機 06・再生 06 共通）
 
-receiver-host で Apptainer、Python 3、ss、tar と IP 198.51.100.21 を確認する。配布ファイルと展開先に約9 GB と解析結果用の空き容量が必要。旧版の ~/mosaix-rcnp は残す。
+RCNP_HOST で Apptainer、Python 3、ss、tar と IP RCNP_IP を確認する。配布ファイルと展開先に約9 GB と解析結果用の空き容量が必要。旧版の ~/mosaix-rcnp は残す。
 
-daq-host の通常の端末で次のコマンドを実行し、RCNP のユーザー名を入力する。配布物は EICrecon の Apptainer イメージ、プラグイン、ジオメトリ、監視・解析用ファイルを含む。
+DAQ_HOST の通常の端末で次のコマンドを実行し、RCNP のユーザー名を入力する。配布物は EICrecon の Apptainer イメージ、プラグイン、ジオメトリ、監視・解析用ファイルを含む。
 
+```bash
 cd /home/spadi/kobayash/rcnp/releases/20261219-20570
+read -rp "RCNP username > " U && scp mosaix-rcnp-06.tar mosaix-rcnp-06.tar.sha256 "$U@RCNP_HOST:~/"
+```
 
-read -rp "RCNP username > " U && scp mosaix-rcnp-06.tar mosaix-rcnp-06.tar.sha256 "$U@receiver-host:~/"
+2ファイルの転送完了後、RCNP_HOST の端末で次の1行を実行する。既存の展開先には上書きしない。
 
-2ファイルの転送完了後、receiver-host の端末で次の1行を実行する。既存の展開先には上書きしない。
-
+```bash
 ( set -e; umask 077; cd ~; sha256sum -c mosaix-rcnp-06.tar.sha256; mkdir mosaix-rcnp-06; cd mosaix-rcnp-06; tar -xf ~/mosaix-rcnp-06.tar; test -x eicrecon-rcnp.sh; test -s opt/eic.sif ) && echo RCNP-SETUP-OK
+```
 
-RCNP-SETUP-OK を確認する。受信機は TCP 20570 と Web 用 TCP 8084 を全 IPv4 インターフェイスで待ち受ける。認証はない。接続できる範囲はネットワーク側の設定による。端末 B の指定は 198.51.100.21、端末 A は receiver-host（DAQ PC では 198.51.100.20）。NAT 経由の実通信は未確認。
+RCNP-SETUP-OK を確認する。受信機は TCP 20570 と Web 用 TCP 8084 を全 IPv4 インターフェイスで待ち受ける。認証はない。接続できる範囲はネットワーク側の設定による。端末 B の指定は RCNP_IP、端末 A は RCNP_HOST。NAT 経由の実通信は未確認。
 
-実機 06・再生 06 では、端末 A の /home/spadi/kobayash/rcnp-ready.sh が端末 B から転記した接続先と Run 番号を登録する。Web の Run 操作時には登録内容を照合する。受信側の生存確認は行わないため、必ず RCNP READY Run を確認してから登録する。Valkey は daq-host の 127.0.0.1:16381。MXTFB は各 TF の受信確認を待つので、実機収集の前に再生 06 の 9500 件で所要時間を測る。
+実機 06・再生 06 では、端末 A の /home/spadi/kobayash/rcnp-ready.sh が端末 B から転記した接続先と Run 番号を登録する。Web の Run 操作時には登録内容を照合する。受信側の生存確認は行わないため、必ず RCNP READY Run を確認してから登録する。Valkey は DAQ_HOST の localhost:16381。MXTFB は各 TF の受信確認を待つので、実機収集の前に再生 06 の 9500 件で所要時間を測る。
 
 ## I　Codex への追加指示の要約
 
@@ -388,7 +394,7 @@ RCNP-SETUP-OK を確認する。受信機は TCP 20570 と Web 用 TCP 8084 を�
 
 - 直接再生のファイルは保存する。
 
-- 田中さんの領域を変更せず、/home/spadi/kobayash にビルドと設定を分離する。
+- 既存の領域を変更せず、/home/spadi/kobayash にビルドと設定を分離する。
 
 - Apptainer と専用 Valkey を使い、exp-config の基本手順を保つ。
 

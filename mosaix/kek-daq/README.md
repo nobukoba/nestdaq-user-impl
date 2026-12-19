@@ -1,6 +1,6 @@
 # MOSAIX DAQ ｜ KEK PF-AR 2026年12月
 
-[シフト用手順書の目次](docs/README.md) · [保存先・試験記録・バイナリ](docs/APPENDIX.md)
+[運用手順書の全編（Google ドキュメント公開版）](docs/NestDAQ-operations.md) · [シフト用手順書の目次](docs/README.md) · [保存先・試験記録・バイナリ](docs/APPENDIX.md)
 
 実機04は6面（TCP 18880～18884 と 18886、FEM ID 0～4 と 6）で、6番目は L5 として data/05 に保存します。各 Sampler が STFB と MxcrSink に同じデータを送り、6台の MxcrSink だけが MXCR を保存します。他の実機は MOSAIX 5面、再生は6面です。Web コントローラーから Run と Stop を操作します。実機の送信開始は全 Sampler の待ち受けを確認してから依頼してください。
 
