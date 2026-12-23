@@ -8,7 +8,7 @@ opts=(-PMosaixSplitting:reconstructOnly=1)
 exec eicrecon \
       -Pplugins_to_ignore=default \
       -Pplugins=log,TelescopeStreaming,MosaixParentAudit,dd4hep,evaluator,acts,algorithms_init,beam,MosaixSplitting,MosaixMonitoring \
-      -Pnthreads=1 \
+      -Pnthreads=1 -Ptelescope_zmq_source:high_water_mark=10000 \
       -Pdd4hep:xml_files="$r/receiver/mosaix.xml" \
       "${opts[@]}" \
       -Ptelescope_zmq_source:run_id="mosaix-run-${run_number}" \

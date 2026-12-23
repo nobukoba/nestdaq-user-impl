@@ -40,7 +40,7 @@ launch TFB-0 TimeFrameBuilder "${common[@]}" --service-name TFB --id TFB-0 --ena
   --channel-config name=in,type=pull,method=bind,address=tcp://127.0.0.1:5901 name=out,type=push,method=bind,address=tcp://127.0.0.1:5902
 for i in {0..5}; do
   launch "MosaixReplayer-$i" /devices/MosaixSTFB "${common[@]}" --service-name MosaixReplayer --id "MosaixReplayer-$i" \
-    --fem-id "$i" --mxcr-file "/input/plane$i.mxcr" \
+    --stf-send-timeout-ms 120000 --fem-id "$i" --mxcr-file "/input/plane$i.mxcr" \
     --channel-config name=out,type=push,method=connect,address=tcp://127.0.0.1:5901
 done
 url="http://127.0.0.1:$port/"

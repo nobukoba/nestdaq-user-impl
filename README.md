@@ -14,15 +14,15 @@ bash mosaix/mac/replay.sh
 
 ## 2　再生
 
-端末に **READY** と出たら [DAQ Controller](http://127.0.0.1:18083/) と [Webモニター](http://127.0.0.1:8081/) を開きます。Service と Instance は all にします。
+端末に **READY** と出たら [DAQ Controller](http://127.0.0.1:18083/) と [Webモニター](http://127.0.0.1:8081/) を開きます。Services と Instances は all にします。
 
-1. 8台が Idle → **Init Device and Connection** → 全台 Device Ready
-2. **Init Task** → 全台 Ready → **Run**。モニターで各面の分布を確認します。
-3. 端末に `9500 TF received` → **Stop** → `PASS: 9500 TF, 499817 hits, EOS 9500`
+1. 8台が Idle → **INIT DEVICE** → 全台 D-R
+2. **INIT TASK** → 全台 Rdy → **RUN**。モニターで各面の分布を確認します。
+3. 端末に `9500 TF received` → **STOP** → `PASS: 9500 TF, 499817 hits, EOS 9500`
 
 ## 3　終了
 
-**Reset Task** → 全台 Device Ready → **Reset Device** → 全台 Idle → **End Process**。最後に端末で Enter を押します。
+**RESET TASK** → 全台 D-R → **RESET DEVICE** → 全台 Idle → **END PROCESS**。最後に端末で Enter を押します。
 
 ## APPENDIX
 

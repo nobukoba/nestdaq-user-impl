@@ -18,6 +18,7 @@ static uint32_t get32(const uint8_t* p) { return get16(p) | (uint32_t(get16(p+2)
 class MosaixSTFB : public FairMQDevice {
     std::ifstream file;
     unsigned fem=0;
+    int sendTimeoutMs=3000;
     uint32_t previous=0;
     uint64_t sent=0;
     bool first=true, eof=false;
@@ -28,6 +29,8 @@ class MosaixSTFB : public FairMQDevice {
     void PreRun() override {
         fem=fConfig->GetProperty<unsigned>("fem-id");
         if (fem>=6) throw std::runtime_error("set --fem-id 0..5");
+        sendTimeoutMs=fConfig->GetProperty<int>("stf-send-timeout-ms");
+        if(sendTimeoutMs<=0) throw std::runtime_error("expected positive STF send timeout");
         auto path=fConfig->GetProperty<std::string>("mxcr-file");
         if (!path.empty()) {
             file.open(path,std::ios::binary);
@@ -58,7 +61,7 @@ class MosaixSTFB : public FairMQDevice {
         FairMQParts parts;
         parts.AddPart(std::move(a));
         parts.AddPart(std::move(b));
-        if (Send(parts,"out",0,3000)<0) {
+        if (Send(parts,"out",0,sendTimeoutMs)<0) {
             if (NewStatePending()) return;
             throw std::runtime_error("STF send failed");
         }
@@ -132,6 +135,7 @@ class MosaixSTFB : public FairMQDevice {
 void addCustomOptions(po::options_description& opts) {
     opts.add_options()
         ("fem-id",po::value<unsigned>()->default_value(6),"MOSAIX number 0..5")
+        ("stf-send-timeout-ms",po::value<int>()->default_value(3000),"send timeout during downstream backpressure")
         ("mxcr-file",po::value<std::string>()->default_value(""),"replay file instead of channel in");
 }
 FairMQDevicePtr getDevice(const FairMQProgOptions&) { return new MosaixSTFB; }

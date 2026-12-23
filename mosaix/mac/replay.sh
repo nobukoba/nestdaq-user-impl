@@ -67,7 +67,7 @@ bash start-web.sh "$out/input"
 cleanup() {
   if [[ -n ${web:-} ]]; then kill "$web" 2>/dev/null || true; fi
   [[ -z "$cid" ]] || docker stop "$cid" >/dev/null 2>&1 || true
-  docker exec "$DAQ_NAME" cat /tmp/MXTFB-0.log > "$out/final-mxtfb.log" 2>/dev/null || true
+  docker exec "$DAQ_NAME" bash -c 'tail -n 40 /tmp/{TFB-0,MXTFB-0,MosaixReplayer-*}.log' > "$out/daq.log" 2>/dev/null || true
   bash start-web.sh --down >/dev/null 2>&1 || true
 }
 cid=''
