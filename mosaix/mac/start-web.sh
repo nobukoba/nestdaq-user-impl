@@ -33,14 +33,16 @@ launch web daq-webctl --http-uri http://0.0.0.0:8080
 common=(-S /opt/spadi/lib -P daq_service -P metrics --network-interface lo --startup-state idle
         --metrics-uri tcp://127.0.0.1:6379/1 --severity info --color false)
 launch MXTFB-0 /devices/MXTFB "${common[@]}" --service-name MXTFB --id MXTFB-0 \
-  --notify-at "$target" --live-input 1 --ack-timeout-ms 90000 --stream-id "$RUN" --windows 12 --origins 0,0,0,0,0,0 \
+  --whole-run "${full:-0}" --notify-at "$target" --live-input 1 --ack-timeout-ms 90000 --stream-id "$RUN" --windows 12 --origins 0,0,0,0,0,0 \
   --eic-endpoint "${EIC_ENDPOINT:-tcp://127.0.0.1:5569}" \
   --channel-config name=in,type=pull,method=connect,address=tcp://127.0.0.1:5902
 launch TFB-0 TimeFrameBuilder "${common[@]}" --service-name TFB --id TFB-0 --enable-check-hbf false --buffer-timeout 120000 \
   --channel-config name=in,type=pull,method=bind,address=tcp://127.0.0.1:5901 name=out,type=push,method=bind,address=tcp://127.0.0.1:5902
+follow=()
+if [[ ${full:-0} == 1 ]]; then follow=(--completion-file /input/done); fi
 for i in {0..5}; do
   launch "MosaixReplayer-$i" /devices/MosaixSTFB "${common[@]}" --service-name MosaixReplayer --id "MosaixReplayer-$i" \
-    --stf-send-timeout-ms 120000 --fem-id "$i" --mxcr-file "/input/plane$i.mxcr" \
+    "${follow[@]+"${follow[@]}"}" --stf-send-timeout-ms 120000 --fem-id "$i" --mxcr-file "/input/plane$i.mxcr" \
     --channel-config name=out,type=push,method=connect,address=tcp://127.0.0.1:5901
 done
 url="http://127.0.0.1:$port/"

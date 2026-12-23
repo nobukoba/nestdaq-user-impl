@@ -1,31 +1,39 @@
-# MOSAIX｜MacでNestDAQを再生する
+# MOSAIX｜指定Runを最初から最後まで再生する
 
-KEK PF-AR 2026年12月の6面MXCRを、MacのDocker Desktopで再生します。標準は熊岡さんのEICrecon Webモニターです。Git、Python 3.9以上、curl、起動済みのDocker Desktop（linux/amd64対応）が必要です。
+**実行環境　Mac（macOS）＋ Docker Desktop**（linux/amd64）。Git、Python 3.9以上、curl、Xcode Command Line Tools（clang++）を使います。
 
-## 1　起動
+## 1　初回の準備
+
+Docker Desktopを起動して実行します。2回目からは cd だけです。
 
 ```bash
 git clone -b feature/mosaix-mac-replay --single-branch https://github.com/nobukoba/nestdaq-user-impl.git ~/mosaix-replay
 cd ~/mosaix-replay
-bash mosaix/mac/replay.sh
 ```
 
-初回は12月17日の実測RAWと固定版のイメージを取得し、プラグインをビルドします。2回目からは最後の2行だけです。
+## 2　データを選んで1行だけ実行
 
-## 2　再生
+60を再生したいRun番号に置き換えます。各スクリプトの冒頭に保存先とRun番号を直接書くこともできます。
 
-端末に **READY** と出たら [DAQ Controller](http://127.0.0.1:18083/) と [Webモニター](http://127.0.0.1:8081/) を開きます。Services と Instances は all にします。
+| 入力 | コマンド |
+|---|---|
+| Mac内の `~/mosaix/data/00/run000060.mxcr` ～ `05/run000060.mxcr` | `RUN=60 bash mosaix/mac/local.sh` |
+| Google Drive for desktop の共有ドライブ | `RUN=60 bash mosaix/mac/drive.sh` |
+| 12月17日の確認用RAWを自動取得 | `bash mosaix/mac/replay.sh` |
 
-1. 8台が Idle → **INIT DEVICE** → 全台 D-R
-2. **INIT TASK** → 全台 Rdy → **RUN**。モニターで各面の分布を確認します。
-3. 端末に `9500 TF received` → **STOP** → `PASS: 9500 TF, 499817 hits, EOS 9500`
+RAW原本は共有ドライブの `SPADI Alliance/WG7/RawDataExample/KEK_PF_AR_MAPS_202612/daid-mini-01_home_spadi_kobayash/data` にあります。Drive版はこのフォルダーを読みながら再生します。6面すべてにデータがあるRunを選んでください。
 
-## 3　終了
+## 3　READY が出たら2画面を開く
 
-**RESET TASK** → 全台 D-R → **RESET DEVICE** → 全台 Idle → **END PROCESS**。最後に端末で Enter を押します。
+- DAQ操作画面　<http://127.0.0.1:18083/>
+- Webモニター　<http://127.0.0.1:8081/>
+
+Services と Instances を all にし、全8台が Idle になったら操作します。
+
+1. **INIT DEVICE** → 全台 D-R → **INIT TASK** → 全台 Rdy → **RUN**
+2. 端末に **TF received** と出たら **STOP** → **PASS** を確認
+3. **RESET TASK** → 全台 D-R → **RESET DEVICE** → 全台 Idle → **END PROCESS** → 端末で Enter
 
 ## APPENDIX
 
-- [Run 60、RAW保存場所の変更、EICreconの切り替え、エラー対処](mosaix/mac/APPENDIX.md)
-- [DAQ PCでの実機収集・再生手順](mosaix/kek-daq/README.md)
-- [NestDAQ本体の従来のビルド手順](README.nestdaq.md)
+[保存場所・区間指定・EICreconの切り替え](mosaix/mac/APPENDIX.md) ｜ [DAQ PCでの運用](mosaix/kek-daq/README.md) ｜ [NestDAQの従来のビルド](README.nestdaq.md)

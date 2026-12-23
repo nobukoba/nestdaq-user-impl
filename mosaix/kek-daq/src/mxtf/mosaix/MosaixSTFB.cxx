@@ -17,6 +17,8 @@ static uint32_t get32(const uint8_t* p) { return get16(p) | (uint32_t(get16(p+2)
 
 class MosaixSTFB : public FairMQDevice {
     std::ifstream file;
+    uint64_t offset=0;
+    std::string completion;
     unsigned fem=0;
     int sendTimeoutMs=3000;
     uint32_t previous=0;
@@ -31,12 +33,13 @@ class MosaixSTFB : public FairMQDevice {
         if (fem>=6) throw std::runtime_error("set --fem-id 0..5");
         sendTimeoutMs=fConfig->GetProperty<int>("stf-send-timeout-ms");
         if(sendTimeoutMs<=0) throw std::runtime_error("expected positive STF send timeout");
+        completion=fConfig->GetProperty<std::string>("completion-file");
         auto path=fConfig->GetProperty<std::string>("mxcr-file");
         if (!path.empty()) {
             file.open(path,std::ios::binary);
             if (!file) throw std::runtime_error("cannot open MXCR input");
         }
-        sent=pos=0;
+        offset=sent=pos=0;
         first=true; eof=false;
         pending.clear();
     }
@@ -107,8 +110,22 @@ class MosaixSTFB : public FairMQDevice {
             uint8_t buf[32768];
             file.read(reinterpret_cast<char*>(buf),sizeof(buf));
             if (file.bad()) throw std::runtime_error("MXCR read failed");
+            offset+=file.gcount();
             consume(buf,file.gcount());
             if (file.eof()) {
+                if (!completion.empty()) {
+                    std::ifstream sizes(completion);
+                    uint64_t expected=0;
+                    for (unsigned i=0;i<=fem;i++) sizes>>expected;
+                    if (!sizes || offset<expected) {
+                        file.clear();
+                        file.seekg(offset);
+                        if (!file) throw std::runtime_error("MXCR seek failed");
+                        std::this_thread::sleep_for(std::chrono::milliseconds(40));
+                        return true;
+                    }
+                    if (offset!=expected) throw std::runtime_error("MXCR size mismatch");
+                }
                 eof=true;
                 if (first || pos!=pending.size()) throw std::runtime_error("truncated MXCR input");
                 LOG(info)<<"MosaixSTFB EOF fem="<<fem<<" STF="<<sent<<" unclosed="<<pending.size();
@@ -136,6 +153,7 @@ void addCustomOptions(po::options_description& opts) {
     opts.add_options()
         ("fem-id",po::value<unsigned>()->default_value(6),"MOSAIX number 0..5")
         ("stf-send-timeout-ms",po::value<int>()->default_value(3000),"send timeout during downstream backpressure")
+        ("completion-file",po::value<std::string>()->default_value(""),"wait for this marker at temporary EOF")
         ("mxcr-file",po::value<std::string>()->default_value(""),"replay file instead of channel in");
 }
 FairMQDevicePtr getDevice(const FairMQProgOptions&) { return new MosaixSTFB; }

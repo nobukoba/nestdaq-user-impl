@@ -25,6 +25,7 @@ static uint16_t le16(Bytes p) { return p[0] | (p[1] << 8); }
 static uint32_t le32(Bytes p) { return le16(p) | (uint32_t(le16(p+2)) << 16); }
 
 struct Decoder {
+    bool wholeRun=false;
     bool live=false, opening=true, initialized=false;
     Origins origin{};
     uint32_t width = 0, heartbeat = 0;
@@ -87,13 +88,19 @@ struct Decoder {
             origin[layer]=le16(p+2);
             return;
         }
+        unsigned interval=width;
+        if (wholeRun) {
+            check(left>=20 && le16(p+left-20)==2,"missing closing trigger");
+            interval=uint16_t(le16(p+left-18)-origin[layer]);
+            check(interval>0 && interval<=255,"invalid interval");
+        }
         std::set<uint32_t> seen;
         while (left) {
             check(left>=4,"truncated record");
             unsigned kind=le16(p), n=le16(p+2);
             if (kind==2) {
                 check(left==20 && le32(p+4)==heartbeat,"bad closing TRIGGER");
-                check(uint16_t(le16(p+2)-origin[layer])==width,"unexpected trigger width");
+                check(uint16_t(le16(p+2)-origin[layer])==interval,"unexpected trigger width");
                 origin[layer]=le16(p+2);
                 return;
             }
@@ -106,9 +113,9 @@ struct Decoder {
                 uint16_t local=w-origin[layer];
                 check(tile<12 && tiles[layer][tile] && (le16(p+6)&1) && le32(p+8)==16*tile,
                       "invalid DATA lane");
-                if (local>=width) {
+                if (local>=interval) {
                     check(n==1 && (le16(p+28)&0xf000)==0xe000 && uint8_t(le16(p+28))==uint8_t(w), "nonempty out-of-range DATA");
-                } else check(seen.insert(12u*local+tile).second,"duplicate window");
+                } else check(wholeRun || seen.insert(12u*local+tile).second,"duplicate window");
                 packet(p,n,layer,w,tile,local);
             }
             p+=size; left-=size;
@@ -193,6 +200,7 @@ class MXTFB : public FairMQDevice {
     uint64_t seq=0,total=0,notify=0;
     void PreRun() override {
         decoder=Decoder{};
+        decoder.wholeRun=fConfig->GetProperty<unsigned>("whole-run")!=0;
         decoder.live=fConfig->GetProperty<unsigned>("live-input")!=0;
         seq=total=0;
         notify=fConfig->GetProperty<uint64_t>("notify-at");
@@ -248,6 +256,7 @@ class MXTFB : public FairMQDevice {
 
 void addCustomOptions(po::options_description& opts) {
     opts.add_options()
+        ("whole-run",po::value<unsigned>()->default_value(0),"use recorded trigger widths and preserve repeated packets")
         ("notify-at",po::value<uint64_t>()->default_value(0),"log this acknowledged TF count")
         ("live-input",po::value<unsigned>()->default_value(0),"derive first trigger from detector")
         ("windows",po::value<unsigned>()->default_value(0),"fixed windows per TF (required)")
