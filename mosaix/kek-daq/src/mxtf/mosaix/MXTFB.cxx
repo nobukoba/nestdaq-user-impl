@@ -190,11 +190,12 @@ public:
 class MXTFB : public FairMQDevice {
     Decoder decoder;
     std::unique_ptr<Request> req;
-    uint64_t seq=0,total=0;
+    uint64_t seq=0,total=0,notify=0;
     void PreRun() override {
         decoder=Decoder{};
         decoder.live=fConfig->GetProperty<unsigned>("live-input")!=0;
         seq=total=0;
+        notify=fConfig->GetProperty<uint64_t>("notify-at");
         decoder.width=fConfig->GetProperty<unsigned>("windows");
         check(decoder.width && decoder.width<=65536,"set --windows in 1..65536");
         std::istringstream in(fConfig->GetProperty<std::string>("origins"));
@@ -229,7 +230,7 @@ class MXTFB : public FairMQDevice {
             LOG(debug)<<"MXTF_ACK "<<Json{{"heartbeat_id",decoder.heartbeat},{"timeframe_id",seq},
                                            {"hits",decoder.counts},{"ack",true}}.dump();
             ++seq;
-            if(decoder.live && (seq<=32 || seq%100==0)) LOG(info)<<"Live accepted="<<seq<<" hits="<<total;
+            if(decoder.live && (seq<=32 || seq%100==0 || seq==notify)) LOG(info)<<"Live accepted="<<seq<<" hits="<<total;
         } catch (...) {
             req.reset();
             throw;
@@ -247,6 +248,7 @@ class MXTFB : public FairMQDevice {
 
 void addCustomOptions(po::options_description& opts) {
     opts.add_options()
+        ("notify-at",po::value<uint64_t>()->default_value(0),"log this acknowledged TF count")
         ("live-input",po::value<unsigned>()->default_value(0),"derive first trigger from detector")
         ("windows",po::value<unsigned>()->default_value(0),"fixed windows per TF (required)")
         ("origins",po::value<std::string>()->default_value(""),"six comma-separated synchronized origins")
