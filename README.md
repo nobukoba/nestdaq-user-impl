@@ -28,7 +28,11 @@ SPADIのシェルで次を入力します。
 emacs -nw settings.sh
 ```
 
-[settings.sh](mosaix/mac/settings.sh) の `RUN` を編集します。短い試験は `RUN=86`（約17 MB）、デフォルトは `RUN=60`（約3.56 GB）です。**Ctrl+X → Ctrl+S** で保存し、**Ctrl+X → Ctrl+C** でEmacsを終了します。
+[settings.sh](mosaix/mac/settings.sh) の `RUN` を編集します。RAWデータの読み込み先を変える場合や5面で再生する場合は、[APPENDIX A](mosaix/mac/APPENDIX.md) を参照し、同じ画面で設定してください。
+
+短い試験は `RUN=86`（約17 MB）、デフォルトは `RUN=60`（約3.56 GB）です。
+
+**Ctrl+X → Ctrl+S** で保存し、**Ctrl+X → Ctrl+C** でEmacsを終了します。
 
 SPADIのシェルで次を入力してMacに戻ります。
 
@@ -36,7 +40,7 @@ SPADIのシェルで次を入力してMacに戻ります。
 exit
 ```
 
-Macの端末Aで設定を確認します。入力先の変更と5面の指定は [APPENDIX A](mosaix/mac/APPENDIX.md) を参照してください。
+Macの端末Aで設定を確認します。
 
 ```bash
 ./check.sh
