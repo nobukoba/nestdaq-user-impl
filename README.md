@@ -14,13 +14,13 @@ cd ~/mosaix-replay/mosaix/mac
 open -e settings.sh
 ```
 
-[settings.sh](mosaix/mac/settings.sh) の `RUN=60` と `RAW_DIR="$HOME/mosaix/data"` を手元のRun番号と保存先に書き換えて保存します。全区間なら START と FRAMES は空欄のままにします。
+[settings.sh](mosaix/mac/settings.sh) の `RUN` を指定して保存します。RAWデータの読み込み先を変更する場合は、[APPENDIX A](mosaix/mac/APPENDIX.md)を参照してください。
 
 ```bash
 ./check.sh
 ```
 
-6面分のパスと CHECK OK を確認します。[RAWの配置とGoogle Driveの設定](mosaix/mac/APPENDIX.md)を参照してください。
+6面分のパスと CHECK OK を確認します。
 
 ## 2　端末BでEICreconを起動する
 
