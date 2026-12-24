@@ -2,7 +2,7 @@
 
 **Macに用意するもの　Docker Desktop と Git**
 
-再生中は2つのコンテナを使います。端末AはSPADI（NestDAQ・Replayer）、端末BはEICrecon（再構成・Webモニター）です。コマンドは1行ずつ実行します。
+端末AはSPADI（Replayer）、端末BはEICreconです。
 
 ## 1　端末Aで準備する
 
@@ -28,21 +28,7 @@ SPADIのシェルで次を入力します。
 emacs -nw settings.sh
 ```
 
-端末AのEmacsで [settings.sh](mosaix/mac/settings.sh) の2行目を確認します。
-
-- **Run 60（約3.56 GB）** は `RUN=60` のままにします。
-- **短い試験でRun 86（約17 MB）を使う場合** は、矢印キーで2行目に移動し、Ctrl+E で行末に進みます。Macの delete キーを2回押して `60` を消し、`86` と入力します。行全体が `RUN=86` になれば完了です。
-
-**RAWデータの読み込み先を変える場合も、端末AのEmacsで `settings.sh` を編集します。** Google Driveの配布ZIPを使う場合は `INPUT=drive` のままにします。
-
-例として、Macの「ダウンロード」内の `data` に `00`～`05` がある場合は、次の2行を書き換えます。
-
-| 変更前 | 変更後 |
-|---|---|
-| `INPUT=drive` | `INPUT=run` |
-| `RAW_DIR="$HOME/mosaix/data"` | `RAW_DIR="$HOME/Downloads/data"` |
-
-ほかの保存先や5面での再生については [APPENDIX A](mosaix/mac/APPENDIX.md) を参照してください。
+Run番号やRAWデータの読み込み先を変える場合は、[APPENDIX A](mosaix/mac/APPENDIX.md) を参照してEmacsで編集します。
 
 **Ctrl+X → Ctrl+S** で保存し、**Ctrl+X → Ctrl+C** でEmacsを終了します。
 

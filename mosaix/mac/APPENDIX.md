@@ -4,6 +4,22 @@
 
 ## A　RAWの場所と再生区間
 
+### Emacsで設定を変更する例
+
+端末AのEmacsで [settings.sh](settings.sh) の2行目を確認します。
+
+- **Run 60（約3.56 GB）** は `RUN=60` のままにします。
+- **短い試験でRun 86（約17 MB）を使う場合** は、矢印キーで2行目に移動し、Ctrl+E で行末に進みます。Macの delete キーを2回押して `60` を消し、`86` と入力します。行全体が `RUN=86` になれば完了です。
+
+**RAWデータの読み込み先を変える場合も、端末AのEmacsで `settings.sh` を編集します。** Google Driveの配布ZIPを使う場合は `INPUT=drive` のままにします。
+
+例として、Macの「ダウンロード」内の `data` に `00`～`05` がある場合は、次の2行を書き換えます。
+
+| 変更前 | 変更後 |
+|---|---|
+| `INPUT=drive` | `INPUT=run` |
+| `RAW_DIR="$HOME/mosaix/data"` | `RAW_DIR="$HOME/Downloads/data"` |
+
 ### 配布ZIPから直接再生する（デフォルトの動作）
 
 既定は INPUT=drive、RUN=60、EIC=kumaoka です。ZIP0～ZIP5 は1面につき1本です。Google Drive for desktop やZIPの事前保存は不要です。
