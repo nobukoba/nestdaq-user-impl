@@ -2,7 +2,7 @@
 RUN=60
 
 # 2. 既定は配布ZIP。Driveから指定Runを読みながら再生します。
-# 手動ダウンロード不要。Macに zstd が必要です（brew install zstd）。
+# 手動ダウンロード不要。取得と展開はSPADIコンテナで行います。
 # 5面なら除外するURLだけ空欄にします（例：ZIP5=""）。
 INPUT=drive
 ZIP0="https://drive.google.com/file/d/1yHJkA4rY0ESH_LJLg5d7x-IBy0Mab5QO/view"

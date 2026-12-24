@@ -8,7 +8,7 @@
 
 既定は INPUT=drive、RUN=60、EIC=kumaoka です。ZIP0～ZIP5 は1面につき1本です。Google Drive for desktop やZIPの事前保存は不要です。
 
-① Macのターミナルで zstd --version を確認します。未導入ならHomebrewで brew install zstd を実行します。
+① MacでDocker Desktopを起動し、端末Aで `./edit.sh` を実行します。SPADIコンテナ内のEmacsで設定を編集できます。
 
 ② settings.sh の RUN を選びます。短い試験は RUN=86（約17 MB）、既定の RUN=60 は約3.56 GBです。全区間は START と FRAMES を空欄にします。
 
@@ -18,7 +18,7 @@
 
 ⑤ 本文の手順2から進めます。全区間は ./run-replay.sh を起動するとデータ取得が始まります。STOP は TF received が出てから押します。
 
-指定したRunの .mxcr.zst を部分取得し、Macで展開しながら送ります。通信は毎回必要です。ZIP全体や展開前の原本は保存しません。作業用の入力と結果は work/run.*/ に残ります。Run 60は元のRAWだけで約24.6 GBあり、結果用にも空き容量が必要です。
+指定したRunの .mxcr.zst を部分取得し、SPADIコンテナで展開しながら送ります。通信は毎回必要です。ZIP全体や展開前の原本は保存しません。作業用の入力と結果は work/run.*/ に残ります。Run 60は元のRAWだけで約24.6 GBあり、結果用にも空き容量が必要です。
 
 区間指定時は ./container.sh で切り出します。圧縮データの整合性を確認するため、通信量は指定Run全体の分です。Driveの制限や共有設定で取得できない場合は、下記のローカル入力を使います。
 
@@ -73,7 +73,7 @@ MXCR5=""
 ### Google Drive for desktop の展開済みRAWに切り替える手順
 
 1. Finder で共有ドライブを開き、data の中に 00～05 があることを確認します。
-2. 端末Aで `cd ~/mosaix-replay/mosaix/mac`、続いて `open -e settings.sh` を実行します。
+2. 端末Aで `cd ~/mosaix-replay/mosaix/mac`、続いて `./edit.sh` を実行します。
 3. 既定の行を `# RAW_DIR="$HOME/mosaix/data"` にし、Google Drive 用の `RAW_DIR=` 行の先頭の `# ` を外します。実際の同期先に合わせてパスを直します。
 4. `RUN` を選び、`INPUT=run`、`START=""`、`FRAMES=""` にして保存します。
 5. `./check.sh` で各面のパスと `CHECK OK` を確認し、端末BでEICreconを起動します。
@@ -102,7 +102,7 @@ FRAMES=""
 # FRAMES=13000
 ```
 
-手動でローカルに保存する場合だけ、配布された00.zip～05.zipを展開し、各フォルダーで必要な .mxcr.zst を解凍してください。例えば `zstd -dk run000060.mxcr.zst` で圧縮元を残せます。.dat は入力できません。停止は指定数の `TF received` が出た時点です。
+手動でローカルに保存する場合だけ、配布された00.zip～05.zipを展開し、各フォルダーで必要な .mxcr.zst を解凍してください。配布ZIPをそのまま使う場合は `INPUT=drive` を選べば、解凍もSPADIが行います。.dat は入力できません。停止は指定数の `TF received` が出た時点です。
 
 `INPUT=sample` を選び、`~/mosaix/raw9500/` がない場合だけ[12月17日のサンプル](https://drive.google.com/file/d/15JnWWmA3J06Y-7s6tap1elknSV0ZYf6B/view)を取得します。ZIPのSHA-256と面ごとのハッシュを検査します。取得に失敗した場合は展開した6ファイルを plane0.mxcr ～ plane5.mxcr に揃え、`INPUT=planes` と `RAW_DIR` を指定します。START と FRAMES が空欄なら、この形式でも6面共通の全区間を再生します。RUN は記録用のRun番号です。短く試す場合は `FRAMES=100` にします。
 
@@ -134,7 +134,7 @@ EIC=kek
 - 端末の Output が今回の保存先です。既定は `mosaix/mac/work/run.*`。入力のコピーと出力は毎回別フォルダーに残ります。WORK_DIRで変更できます。
 - `receiver/events.jsonl` は各TFのヒット、`receiver/monitoring.root` は分布、`receiver/eos.json` は終了記録です。サンプルの再生用Run番号は1です。
 - Missing が出たらファイル名と解凍先を確認します。Port busy の場合は既存のセッションを確認し、自分の分だけ終了します。中断は端末A、端末Bの順に Ctrl+C。Run番号が一致しない場合は端末Bを再起動します。監視が始まらない場合は `eic.log` と `web.log` を確認します。
-- 単体試験は `cd mosaix/mac && python3 -B -m unittest discover` で実行できます。
+- 単体試験は `cd mosaix/mac && ./test.sh` で実行できます。
 
 ## D　全区間の動作確認
 
@@ -144,22 +144,28 @@ EIC=kek
 
 ## E　Mac版のDocker環境
 
-| 用途 | 使用するイメージ |
-| --- | --- |
-| NestDAQ・Replayerのビルドと実行 | [SPADI Alliance の spadi-devel-daq](https://github.com/spadi-alliance/spadi-container/releases/tag/build-20260930-1233utc-36715523239)（20260930-1233utc、linux/amd64） |
-| EICrecon・FlatBuffers生成・nlohmann/jsonヘッダー | `eicweb/eic_xl`（[images.sh](images.sh) の固定ダイジェスト） |
+Macで追加するのはDocker DesktopとGitだけです。Macの標準シェルからスクリプトを実行します。再生中は次の2つのコンテナが動きます。
 
-Mac版では、GitHub Container Registry へのログインなしで利用できるよう、SPADI Alliance が GitHub Releases で配布する SIF を使います。初回の `./container.sh` で [prepare-spadi.sh](prepare-spadi.sh) が公式リリースの SIF（約450 MB）をダウンロードし、SHA-256 を照合します。Alpine の一時コンテナでファイルシステムを展開し、Docker に `mosaix-local/spadi-devel-daq:0602b3822bcc` として取り込みます。Mac に Apptainer をインストールする必要はありません。初回は GitHub Releases、Docker Hub、Alpine のパッケージ配布先へのアクセスが必要です。
+| 端末 | コンテナ | 担当 |
+| --- | --- | --- |
+| A | `mosaix-mac-daq` | SPADI。Driveの部分取得・zstd展開・C++による整形・NestDAQ・Replayer・結果照合 |
+| B | `mosaix-mac-eic` | EICrecon。再構成、ROOTスナップショット、Webモニター |
 
-2回目以降はローカルイメージを再利用します。ビルド先は `build/daq-0602b3822bcc` です。実行中のイメージ名は別のMac端末から確認できます。
+### 設定をEmacsで編集する
 
-```bash
-docker inspect --format '{{.Config.Image}}' mosaix-mac-daq
-```
+1. 端末Aで `./edit.sh` を実行します。再生前に一時起動するSPADIコンテナで `emacs -nw` が開きます。
+2. `RUN` などを編集し、Ctrl+X → Ctrl+S で保存します。Mac側の `settings.sh` に反映されます。
+3. Ctrl+X → Ctrl+C で終了し、`./check.sh` を実行します。設定を変えたときは端末Bも起動し直します。
 
-### このイメージでの再生試験
+### 初回の準備
 
-Mac／Dockerでの確認結果　熊岡さん版EICreconを使い、5面のローカルサンプル（L2を除外）は9,501 TF・429,108ヒット、6面の共有ドライブのRun 58は57,933 TF・3,958,974ヒットで完走しました。 どちらも `AUTO=1 ./run-replay.sh` で操作し、DAQ操作画面とEICrecon WebモニターのHTTP応答、EOS、最終スナップショットを確認しました。
+最初の `./edit.sh` または `./check.sh` が [SPADI Allianceの公式SIF](https://github.com/spadi-alliance/spadi-container/releases/tag/build-20260930-1233utc-36715523239)（約450 MB）を取得します。[prepare-spadi.sh](prepare-spadi.sh) は一時コンテナでSHA-256を照合してDockerに取り込み、[spadi.Dockerfile](spadi.Dockerfile) でEmacsとzstdを追加します。初回はGitHub、Docker Hub、Alpine・AlmaLinuxのパッケージ配布先へのネット接続が必要です。
+
+SPADIは `mosaix-local/spadi-replay`、EICreconは [images.sh](images.sh) に固定した `eicweb/eic_xl` を使います。コンパイル、事前確認、設定編集の一時コンテナは処理後に終了します。
+
+### この構成での再生試験
+
+Mac側のPython、C++コンパイラ、zstd、Emacsを使わずに確認しました。Google DriveのRun 86（6面・熊岡さん版）は2,797 TF・1,813,828ヒット、ローカルサンプル（L2を除く5面・KEK版）は9,501 TF・429,108ヒットで完走しました。両方のWeb画面からHTTP 200が返り、再生終了後も監視画面で最終結果を確認できました。
 
 ### Dockerの操作と確認
 

@@ -16,7 +16,7 @@ if [[ $(cat "$out/run-number") != "$RUN" ]]; then
   exit 1
 fi
 
-shasum -a 256 -c "$out/settings.sha256" >/dev/null || {
+[[ $(git hash-object settings.sh) == "$(cat "$out/settings.hash")" ]] || {
   echo "settings.sh changed. Restart EICrecon in terminal B." >&2; exit 1;
 }
 export MOSAIX_NETWORK="mosaix-$session"

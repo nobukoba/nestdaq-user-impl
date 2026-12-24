@@ -159,7 +159,7 @@ if __name__ == '__main__':
     for path in paths:
         if path is not None and not path.is_file():
             raise SystemExit(f'Missing {path} (unpack .zip and .zst first)')
-    a.output.mkdir()
+    a.output.mkdir(exist_ok=True)
     initial = None
     for i, src in enumerate(paths):
         if src is None:

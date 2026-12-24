@@ -9,7 +9,11 @@ launch() {
 }
 launch web daq-webctl --http-uri http://0.0.0.0:8080
 url="http://127.0.0.1:$port/"
-for i in {1..50}; do if curl -fs "$url" >/dev/null; then break; fi; sleep .2; done
-curl -fsS "$url" >/dev/null
+docker exec "$name" bash -ec '
+  for i in {1..50}; do
+    if curl -fs http://127.0.0.1:8080/ >/dev/null; then exit 0; fi
+    sleep .2
+  done
+  curl -fsS http://127.0.0.1:8080/ >/dev/null'
 echo "DAQ Controller  $url"
 echo "Run $RUN   Next: ./run-replay.sh"

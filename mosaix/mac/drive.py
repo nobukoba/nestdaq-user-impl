@@ -155,7 +155,7 @@ def main():
     parser.add_argument('--frames', type=int)
     args = parser.parse_args()
     if not shutil.which('zstd'):
-        parser.error('Install zstd on the Mac (brew install zstd).')
+        parser.error('zstd missing in the SPADI image')
     if (args.start is None) != (args.frames is None) or (args.frames is not None and
                                                         (args.frames < 1 or args.start < 0)):
         parser.error('set START and FRAMES together')

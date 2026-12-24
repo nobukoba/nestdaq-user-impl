@@ -1,6 +1,5 @@
 #!/bin/bash
 source "$(dirname "$0")/common.sh"
-check_port 8081
 profile=$EIC
 case $profile in
   kumaoka) rev=50313e60db12b69a7237258100491d8538f5ab1c ;;
@@ -26,12 +25,11 @@ out=$(mktemp -d "$root/run.XXXXXXXX")
 echo "Output: $out"
 mkdir "$out/receiver" "$out/snapshots"
 echo "$RUN" > "$out/run-number"
-shasum -a 256 settings.sh > "$out/settings.sha256"
+git hash-object settings.sh > "$out/settings.hash"
 echo "${layers[*]}" > "$out/layers"
 network="mosaix-${out##*/}"
-docker network create --internal "$network" >/dev/null
+docker network create "$network" >/dev/null
 cleanup() {
-  if [[ -n ${web:-} ]]; then kill "$web" 2>/dev/null || true; fi
   if [[ -n ${cid:-} ]]; then
     docker stop "$cid" >/dev/null 2>&1 || true
     docker rm "$cid" >/dev/null 2>&1 || true
@@ -43,28 +41,32 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
-python3 -Bu "$src/visualization/mosaix/server.py" --snapshots "$out/snapshots" --port 8081 >"$out/web.log" 2>&1 &
-web=$!
-source ./images.sh
 cid=$(docker run -d --init --platform linux/amd64 --name mosaix-mac-eic --network "$network" --network-alias receiver \
-  --label "mosaix.session=${out##*/}" \
-  -v "$src:/work:ro" -v "$out:/data" -v "$here/receiver.sh:/receiver.sh:ro" -w /work \
-  "$eic" bash -lc 'bash /receiver.sh "$1" > /data/eic.log 2>&1' replay "$RUN")
+  -p 127.0.0.1:8081:8081 --label "mosaix.session=${out##*/}" \
+  -v "$src:/work:ro" -v "$out:/data" -v "$here/receiver.sh:/receiver.sh:ro" \
+  -v "$here/eic-session.sh:/session.sh:ro" -w /work "$eic" bash -lc \
+  'exec bash /session.sh "$1"' replay "$RUN")
 for i in {1..180}; do
   [[ ! -s "$out/receiver/ready.json" ]] || break
   [[ $(docker inspect -f '{{.State.Running}}' "$cid") == true ]] || break
   sleep 1
 done
-if [[ ! -s "$out/receiver/ready.json" ]] || ! kill -0 "$web"; then
+if [[ ! -s "$out/receiver/ready.json" ]]; then
   tail -n 30 "$out/eic.log" "$out/web.log"; exit 1
 fi
-curl -fsS http://127.0.0.1:8081/ >/dev/null
+docker exec "$cid" curl --retry 5 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8081/ >/dev/null
 echo "$cid" > "$out/ready"
 echo "EICrecon READY  Run $RUN  $profile"
 echo "EICrecon Web Monitor  http://127.0.0.1:8081/"
 echo "Terminal A: ./container.sh then ./init.sh then ./run-replay.sh"
-status=$(docker wait "$cid")
-echo "$status" > "$out/exit-status"
+while [[ ! -f "$out/exit-status" ]]; do
+  if [[ $(docker inspect -f '{{.State.Running}}' "$cid") != true ]]; then
+    docker logs --tail 20 "$cid"
+    exit 1
+  fi
+  sleep 2
+done
+status=$(cat "$out/exit-status")
 if [[ $status != 0 || ! -s "$out/receiver/eos.json" ]]; then
   tail -n 30 "$out/eic.log"
   exit 1

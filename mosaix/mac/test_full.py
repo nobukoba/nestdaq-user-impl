@@ -14,7 +14,7 @@ class FullRunTest(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.tmp.cleanup)
         cls.binary = Path(cls.tmp.name)/'full'
-        subprocess.run(['clang++', '-std=c++17', 'full.cpp', '-o', cls.binary],check=True)
+        subprocess.run(['g++', '-std=c++17', 'full.cpp', '-o', cls.binary],check=True)
 
     def run_planes(self, inputs):
         tmp = tempfile.TemporaryDirectory()

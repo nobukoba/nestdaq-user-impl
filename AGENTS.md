@@ -6,11 +6,11 @@
 
 1. リポジトリ直下の `README.md`、`mosaix/mac/APPENDIX.md`、`mosaix/mac/settings.sh` を順に読む。実際のブランチと `git status --short` を確認し、ユーザーの設定を残す。
 2. Run番号、入力形式、有効な面番号、全区間か部分区間か、EICreconの版を確認する。明示されていない設定は現在の値を使い、実行結果とともに報告する。
-3. Mac上の2つの端末で同じ `mosaix/mac/` に移動する。Docker Desktopを使い、`docker info` と `./check.sh` で確認する。空き容量、通信量、ポートの衝突に注意する。他のセッションを停止しない。
+3. Mac上の2つの端末で同じ `mosaix/mac/` に移動する。Mac側の追加環境はDocker DesktopとGitだけ。SPADIとEICreconは別コンテナで動かす。設定の手動編集は `./edit.sh`（SPADI内のEmacs）。`docker info` と `./check.sh` で確認する。空き容量、通信量、ポートの衝突に注意する。他のセッションを停止しない。
 
 ## 入力を選ぶ
 
-- 既定は `INPUT=drive`、Run 60、6面、全区間、`EIC=kumaoka`。ZIP0～ZIP5 のうち1本は1面分。Driveの公開ZIPから指定Runを範囲取得する。Macの `zstd` が必要。Run 60の圧縮データは約3.56 GB。少量の動作確認には Run 86（約17 MB）を使える。指定Runと試験用Runを区別する。
+- 既定は `INPUT=drive`、Run 60、6面、全区間、`EIC=kumaoka`。ZIP0～ZIP5 のうち1本は1面分。Driveの公開ZIPから指定Runを範囲取得する。取得、展開、整形、結果検証はSPADI内、監視はEICrecon内で実行する。Run 60の圧縮データは約3.56 GB。少量の動作確認には Run 86（約17 MB）を使える。指定Runと試験用Runを区別する。
 - 5面なら該当する `ZIPi=""`、ローカルの `INPUT=files` なら `MXCRi=""` とし、残りの面番号は動かさない。欠損データを作らない。共有ドライブの展開済みRAWとZIPでは収録Runが異なる。
 - `START=""` と `FRAMES=""` は選んだ全入力の共通区間。途中で止まった場合やCRCエラーは成功に数えない。RAW原本は読み取り専用として扱う。ファイル全体、認証情報、個人パスを外部のAIやGitに渡さない。
 
@@ -24,4 +24,4 @@
 
 ## コードを変更するとき
 
-`mosaix/mac/` で `python3 -B -m unittest discover` と各シェルスクリプトの `bash -n` を実行する。Dockerでの再生試験と単体試験を区別する。起動方法や設定を変えた場合はREADMEとAPPENDIXの記載も合わせる。生成物は `work/` と `build/` に置く。
+`mosaix/mac/` で `./test.sh` と各シェルスクリプトの `bash -n` を実行する。Dockerでの再生試験と単体試験を区別する。起動方法や設定を変えた場合はREADMEとAPPENDIXの記載も合わせる。生成物は `work/` と `build/` に置く。

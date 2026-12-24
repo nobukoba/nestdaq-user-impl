@@ -19,13 +19,8 @@ for i in {0..5}; do
 done
 count=${#layers[@]}
 (( count >= 5 )) || { echo "Select 5 or 6 MXCR files in settings.sh" >&2; exit 2; }
-drive_input() {
-  local options=()
-  if [[ -n $START || -n $FRAMES ]]; then
-    options=(--start "$START" --frames "$FRAMES")
-  fi
-  python3 -B drive.py "$RUN" "${files[@]}" "${options[@]+"${options[@]}"}" "$@"
-}
+app_mounts=(-v "$here/drive.py:/app/drive.py:ro" -v "$here/raw.py:/app/raw.py:ro"
+            -v "$here/verify.py:/app/verify.py:ro")
 check_files() {
   local i j
   for i in "${layers[@]}"; do

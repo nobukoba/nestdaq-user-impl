@@ -1,62 +1,67 @@
 #!/bin/bash
 source "$(dirname "$0")/session.sh"
+bash prepare-spadi.sh
 check_port 18083
 echo "Output: $out"
 full=0
-args=()
-if [[ $INPUT == sample ]]; then
-  raw="$HOME/mosaix/raw9500"
-  args+=(--sample)
-elif [[ $INPUT == planes ]]; then
-  raw=$RAW_DIR
-  if [[ -z $START && -z $FRAMES ]]; then full=1; fi
-  if [[ -n $FRAMES ]]; then args+=(--frames "$FRAMES"); fi
-  if [[ -n $START ]]; then args+=(--start "$START"); fi
-else
-  raw=$RAW_DIR
-  if [[ -z $START && -z $FRAMES ]]; then
-    full=1
-  else
-    [[ -n $START && -n $FRAMES ]] || { echo "Set both START and FRAMES"; exit 2; }
-    args+=(--run "$RUN" --start "$START" --frames "$FRAMES")
-  fi
+if [[ $INPUT != sample && -z $START && -z $FRAMES ]]; then
+  full=1
+elif [[ $INPUT == drive || $INPUT == run || $INPUT == files ]]; then
+  [[ -n $START && -n $FRAMES ]] || { echo "Set both START and FRAMES"; exit 2; }
 fi
-export full
-if [[ $full == 1 ]]; then
-  if [[ $INPUT != drive ]]; then check_files; fi
-  mkdir "$out/input"
-  for i in "${layers[@]}"; do touch "$out/input/plane$i.mxcr"; done
-  mkdir -p "$here/build"
-  clang++ -std=c++17 -O2 "$here/full.cpp" -o "$here/build/full"
-  target=0
+
+# Selected local files are read-only inside SPADI. The DAQ writes only to this run.
+mounts=()
+paths=("" "" "" "" "" "")
+if [[ $INPUT == drive ]]; then
+  paths=("${files[@]}")
+elif [[ $INPUT == sample && ! -d $HOME/mosaix/raw9500 ]]; then
+  mkdir -p "$HOME/mosaix"
+  cache=$(mktemp -d "$HOME/mosaix/sample.XXXXXXXX")
+  mounts+=(-v "$cache:/sample")
 else
-  if [[ $INPUT == drive ]]; then
-    mkdir "$out/input"
-    drive_input --out "$out"
-  else
-    if [[ $INPUT == files ]]; then
-      check_files
-      args+=(--mxcr "${files[@]}")
-    fi
-    python3 -B "$here/raw.py" "$raw" "$out/input" "${args[@]+"${args[@]}"}"
-  fi
-  if [[ $INPUT == sample ]]; then touch "$out/sample"; fi
-  target=$(cat "$out/target")
+  check_files
+  for i in "${layers[@]}"; do
+    file=${files[i]}
+    [[ $file == /* ]] || file="$here/$file"
+    paths[i]="/raw/plane$i.mxcr"
+    mounts+=(-v "$file:${paths[i]}:ro")
+  done
 fi
-export target
-bash build.sh
-src="$out/input"
+mkdir "$out/input"
 echo "$full" > "$out/full"
-if [[ $full == 1 ]]; then printf '%s\0' "${files[@]}" > "$out/files"; fi
-source ./images.sh
+printf '%s\0' "${paths[@]}" > "$out/files"
+bash build.sh
 bin=$daq_build
-for i in "${layers[@]}"; do test -r "$src/plane$i.mxcr" || { echo "Missing plane$i.mxcr"; exit 1; }; done
-for f in MosaixSTFB MXTFB; do test -x "$bin/$f" || { echo "Missing $bin/$f"; exit 1; }; done
-docker run -d --rm --platform linux/amd64 --name "$name" --label mosaix.session="$session" \
-  -p "127.0.0.1:$port:8080" -v "$src:/input:ro" -v "$bin:/devices:ro" \
+for f in MosaixSTFB MXTFB full; do test -x "$bin/$f" || exit 1; done
+docker run -d --rm --init --platform linux/amd64 --name "$name" --label mosaix.session="$session" \
+  --network "$MOSAIX_NETWORK" -p "127.0.0.1:$port:8080" \
+  -v "$out:/data" -v "$bin:/devices:ro" -v "$bin:/app/build:ro" \
+  "${app_mounts[@]}" "${mounts[@]+"${mounts[@]}"}" -w /app \
   --entrypoint bash "$spadi" -lc 'exec valkey-server --bind 127.0.0.1 --dir /tmp --loadmodule /opt/spadi/lib/redistimeseries.so --save ""'
 trap 'docker stop "$name" >/dev/null || true' ERR
-docker network connect "$MOSAIX_NETWORK" "$name"
+if [[ $full == 1 ]]; then
+  for i in "${layers[@]}"; do touch "$out/input/plane$i.mxcr"; done
+elif [[ $INPUT == drive ]]; then
+  docker exec "$name" python3 -B drive.py "$RUN" "${paths[@]}" --out /data --start "$START" --frames "$FRAMES"
+else
+  args=(/raw /data/input)
+  if [[ $INPUT == sample && -n ${cache:-} ]]; then
+    args=(/sample/raw9500 /data/input --sample)
+  else
+    args+=(--mxcr "${paths[@]}")
+    if [[ $INPUT == files || $INPUT == run ]]; then args+=(--run "$RUN"); fi
+    if [[ $INPUT != sample ]]; then
+      if [[ -n $START ]]; then args+=(--start "$START"); fi
+      if [[ -n $FRAMES ]]; then args+=(--frames "$FRAMES"); fi
+    fi
+  fi
+  docker exec "$name" python3 -B raw.py "${args[@]}"
+  if [[ $INPUT == sample ]]; then
+    touch "$out/sample"
+    if [[ -n ${cache:-} ]]; then mv "$cache/raw9500" "$HOME/mosaix/raw9500"; fi
+  fi
+fi
 for i in {1..100}; do
   if docker exec "$name" valkey-cli ping 2>/dev/null | grep -q PONG; then break; fi
   sleep .1

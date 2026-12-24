@@ -1,7 +1,7 @@
 #!/bin/bash
 source "$(dirname "$0")/session.sh"
 require_daq
-curl -fsS "http://127.0.0.1:$port/" >/dev/null || { echo "Run ./init.sh first"; exit 1; }
+docker exec "$name" curl -fsS http://127.0.0.1:8080/ >/dev/null || { echo "Run ./init.sh first"; exit 1; }
 mkdir "$out/started" || { echo "Already started"; exit 1; }
 echo "Output: $out"
 full=$(cat "$out/full")
@@ -36,16 +36,16 @@ launch MXTFB-0 /devices/MXTFB "${common[@]}" --service-name MXTFB --id MXTFB-0 \
 launch TFB-0 TimeFrameBuilder "${common[@]}" --service-name TFB --id TFB-0 --enable-check-hbf false --buffer-timeout 120000 \
   --channel-config name=in,type=pull,method=bind,address=tcp://127.0.0.1:5901 name=out,type=push,method=bind,address=tcp://127.0.0.1:5902
 follow=()
-if [[ ${full:-0} == 1 ]]; then follow=(--completion-file /input/done); fi
+if [[ ${full:-0} == 1 ]]; then follow=(--completion-file /data/input/done); fi
 devices=(MXTFB-0 TFB-0)
 for i in "${layers[@]}"; do
   devices+=("MosaixReplayer-$i")
   launch "MosaixReplayer-$i" /devices/MosaixSTFB "${common[@]}" --service-name MosaixReplayer --id "MosaixReplayer-$i" \
-    "${follow[@]+"${follow[@]}"}" --stf-send-timeout-ms 120000 --fem-id "$i" --mxcr-file "/input/plane$i.mxcr" \
+    "${follow[@]+"${follow[@]}"}" --stf-send-timeout-ms 120000 --fem-id "$i" --mxcr-file "/data/input/plane$i.mxcr" \
     --channel-config name=out,type=push,method=connect,address=tcp://127.0.0.1:5901
 done
 for id in "${devices[@]}"; do
-  docker exec "$name" bash -c 'for i in {1..100}; do grep -q "state : IDLE" "/tmp/$0.log" && exit 0; sleep .1; done; tail -20 "/tmp/$0.log"; exit 1' "$id"
+  docker exec "$name" bash -c 'for i in {1..100}; do grep -qs "state : IDLE" "/tmp/$0.log" && exit 0; sleep .1; done; tail -20 "/tmp/$0.log"; exit 1' "$id"
 done
 echo "$count layers (${layers[*]})  ${#devices[@]} devices"
 source ./control.sh
@@ -54,9 +54,9 @@ echo "EICrecon Web Monitor     http://127.0.0.1:8081/"
 if [[ $full == 1 ]]; then
   echo "Run $RUN: streaming all common TF"
   if [[ $INPUT == drive ]]; then
-    python3 -B drive.py "$RUN" "${files[@]}" --out "$out" &
+    docker exec "$name" python3 -B drive.py "$RUN" "${files[@]}" --out /data &
   else
-    build/full "$out" "${files[@]}" &
+    docker exec "$name" /devices/full /data "${files[@]}" &
   fi
   producer=$!
   # Open the bind-mounted inputs only after the first aligned data is visible.
@@ -112,7 +112,7 @@ done
 [[ $(cat "$out/exit-status") == 0 ]] || { tail -n 30 "$out/eic.log"; exit 1; }
 docker exec "$DAQ_NAME" cat /tmp/MXTFB-0.log > "$out/mxtfb.log"
 grep "EOS ACK TF=$target " "$out/mxtfb.log"
-python3 -B verify.py "$out"
+docker exec "$name" python3 -B verify.py /data
 if [[ ${AUTO:-0} == 1 ]]; then
   transition "RESET TASK" "DEVICE READY"
   transition "RESET DEVICE" IDLE
