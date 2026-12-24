@@ -135,6 +135,7 @@ if __name__ == '__main__':
     p.add_argument('--start', type=int)
     p.add_argument('--frames', type=int)
     p.add_argument('--sample', action='store_true')
+    p.add_argument('--mxcr', nargs=6, help='one path per layer, empty for inactive')
     a = p.parse_args()
     if a.sample and not a.root.exists():
         a.root.parent.mkdir(parents=True, exist_ok=True)
@@ -151,15 +152,22 @@ if __name__ == '__main__':
         p.error('use RUN=1..999999 START=<opening trigger> FRAMES=<positive count>')
     paths = [a.root/(f'{i:02}/run{a.run:06}.mxcr' if a.run is not None
                      else f'plane{i}.mxcr') for i in range(6)]
+    if a.mxcr:
+        paths = [Path(s) if s else None for s in a.mxcr]
+        if sum(bool(path) for path in paths) < 5:
+            p.error('need five or six files')
     for path in paths:
-        if not path.is_file():
+        if path is not None and not path.is_file():
             raise SystemExit(f'Missing {path} (unpack .zip and .zst first)')
     a.output.mkdir()
+    initial = None
     for i, src in enumerate(paths):
+        if src is None:
+            continue
         print(src, flush=True)
         first = extract(src, a.output/f'plane{i}.mxcr',
                         start, count, a.run is not None)
-        if a.run is None and i and first != initial:
+        if a.run is None and initial is not None and first != initial:
             raise ValueError('inconsistent first trigger')
         initial = first
     print(f'Opening {initial}, target {count} TF')

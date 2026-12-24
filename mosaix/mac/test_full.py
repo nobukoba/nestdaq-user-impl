@@ -25,6 +25,9 @@ class FullRunTest(unittest.TestCase):
         meta = b'{"schema":"mxcr-metadata-v1"}'
         header = struct.pack('<8sHH4xI28x', b'MXCRAW01',2,48+len(meta),len(meta))+meta
         for i, raw in enumerate(inputs):
+            if raw is None:
+                paths.append('')
+                continue
             path = output/f'{i}.mxcr'
             path.write_bytes(header+raw)
             paths.append(path)
@@ -61,3 +64,23 @@ class FullRunTest(unittest.TestCase):
         self.assertEqual(res.returncode,0,res.stderr)
         self.assertIn('partial_bytes=7', (output/'range.txt').read_text())
         self.assertEqual((output/'target').read_text().strip(),'1')
+
+    def test_five_layers_keep_indices(self):
+        for missing in range(6):
+            with self.subTest(missing=missing):
+                inputs = [trigger(0)+trigger(1)]*6
+                inputs[missing] = None
+                out, res = self.run_planes(inputs)
+                self.assertEqual(res.returncode, 0, res.stderr)
+                sizes = list(map(int, (out/'input/done').read_text().split()))
+                self.assertEqual(len(sizes), 6)
+                self.assertEqual(sizes[missing], 0)
+                for i in range(6):
+                    path = out/'input'/f'plane{i}.mxcr'
+                    self.assertEqual(path.exists(), i != missing)
+                    if path.exists():
+                        self.assertEqual(sizes[i], path.stat().st_size)
+
+    def test_four_rejected(self):
+        _, res = self.run_planes([trigger(0)+trigger(1)]*4+ [None, None])
+        self.assertNotEqual(res.returncode, 0)

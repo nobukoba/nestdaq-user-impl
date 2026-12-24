@@ -16,6 +16,9 @@ if [[ $(cat "$out/run-number") != "$RUN" ]]; then
   exit 1
 fi
 
+shasum -a 256 -c "$out/settings.sha256" >/dev/null || {
+  echo "settings.sh changed. Restart EICrecon in terminal B." >&2; exit 1;
+}
 export MOSAIX_NETWORK="mosaix-$session"
 export EIC_ENDPOINT=tcp://receiver:5569
 export RUN DAQ_NAME=mosaix-mac-daq DAQ_PORT=18083

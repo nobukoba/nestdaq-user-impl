@@ -123,12 +123,13 @@ struct Decoder {
         throw std::runtime_error("missing closing TRIGGER");
     }
 
+    std::bitset<6> active{63};
     void convert(FairMQParts& parts, uint64_t seq) {
-        check(parts.Size()==13,"expected TF + six STF/HBF pairs");
+        check(parts.Size()==1+2*active.count(),"wrong number of STF/HBF pairs");
         auto size=[&](int i){return parts.At(i)->GetSize();};
         auto ptr=[&](int i){return static_cast<Bytes>(parts.At(i)->GetData());};
         auto t=ptr(0);
-        check(size(0)==24 && !memcmp(t,"TIMEFRM",8) && le32(t+12)==24 && le32(t+20)==6,"bad TF");
+        check(size(0)==24 && !memcmp(t,"TIMEFRM",8) && le32(t+12)==24 && le32(t+20)==active.count(),"bad TF");
         auto id=le32(t+16);
         opening=!initialized; initialized=true;
         check((opening ? (live || id==42335u) : id==heartbeat+1u) && (live || id<=51836), "unexpected TF sequence");
@@ -136,14 +137,14 @@ struct Decoder {
         hits.clear(); counts.fill(0);
         std::bitset<6> used;
         uint64_t total=24;
-        for (int i=1;i<13;i+=2) {
+        for (size_t i=1;i<parts.Size();i+=2) {
             auto s=ptr(i), h=ptr(i+1);
             auto len=size(i+1);
             check(size(i)==48 && len>=36 && len<=64*1024*1024-48 &&
                   !memcmp(s,"SUBTIME",8) && le32(s+8)==48+len && le32(s+12)==48 &&
                   le32(s+16)==id && le32(s+28)==1,"bad STF");
             auto layer=le32(s+24);
-            check(layer<6 && !used[layer],"bad FemID");
+            check(layer<6 && active[layer] && !used[layer],"bad FemID");
             used.set(layer);
             check(!memcmp(h,"HRTBEAT",8) && le32(h+8)==len && le32(h+12)==16,"bad HBF");
             if(live || id!=51836) body(h+16,len-16,layer,seq);
@@ -200,6 +201,9 @@ class MXTFB : public FairMQDevice {
     uint64_t seq=0,total=0,notify=0;
     void PreRun() override {
         decoder=Decoder{};
+        auto mask=fConfig->GetProperty<unsigned>("layer-mask");
+        decoder.active=mask;
+        check(mask<=63 && decoder.active.count()>=5,"select five or six MOSAIX layers");
         decoder.wholeRun=fConfig->GetProperty<unsigned>("whole-run")!=0;
         decoder.live=fConfig->GetProperty<unsigned>("live-input")!=0;
         seq=total=0;
@@ -256,6 +260,7 @@ class MXTFB : public FairMQDevice {
 
 void addCustomOptions(po::options_description& opts) {
     opts.add_options()
+        ("layer-mask",po::value<unsigned>()->default_value(63),"bit i selects layer i (five or six active)")
         ("whole-run",po::value<unsigned>()->default_value(0),"use recorded trigger widths and preserve repeated packets")
         ("notify-at",po::value<uint64_t>()->default_value(0),"log this acknowledged TF count")
         ("live-input",po::value<unsigned>()->default_value(0),"derive first trigger from detector")

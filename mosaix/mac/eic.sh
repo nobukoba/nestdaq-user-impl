@@ -26,6 +26,8 @@ out=$(mktemp -d "$root/run.XXXXXXXX")
 echo "Output: $out"
 mkdir "$out/receiver" "$out/snapshots"
 echo "$RUN" > "$out/run-number"
+shasum -a 256 settings.sh > "$out/settings.sha256"
+echo "${layers[*]}" > "$out/layers"
 network="mosaix-${out##*/}"
 docker network create --internal "$network" >/dev/null
 cleanup() {

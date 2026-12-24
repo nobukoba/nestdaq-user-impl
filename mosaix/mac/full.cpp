@@ -134,14 +134,18 @@ struct Plane {
 };
 
 int main(int argc,char** argv) try {
-    if (argc!=8) throw runtime_error("expected output directory and six MXCR paths");
+    if (argc!=8) throw runtime_error("expected output directory and six layer slots");
     string dir=argv[1];
-    array<Plane,6> planes;
+    vector<Plane> planes;
+    vector<int> layers;
+    for (int i=0;i<6;i++) if (*argv[i+2]) layers.push_back(i);
+    if (layers.size()<5) throw runtime_error("expected five or six MXCR paths");
+    planes.resize(layers.size());
     int64_t start=0;
-    for (int i=0;i<6;i++) {
-        planes[i].init(argv[i+2],dir+"/input/plane"+to_string(i)+".mxcr");
+    for (size_t i=0;i<layers.size();i++) {
+        planes[i].init(argv[layers[i]+2],dir+"/input/plane"+to_string(layers[i])+".mxcr");
         start=max(start,planes[i].first);
-        cout<<argv[i+2]<<" first="<<planes[i].first<<endl;
+        cout<<argv[layers[i]+2]<<" first="<<planes[i].first<<endl;
     }
     ofstream info(dir+"/range.txt");
     info.exceptions(ios::failbit|ios::badbit);
@@ -156,9 +160,10 @@ int main(int argc,char** argv) try {
         if ((id-start+1)%10000==0) cout<<"Prepared "<<id-start+1<<" TF"<<endl;
     }
     if (id==start) throw runtime_error("no common complete TF");
-    vector<int64_t> sizes;
+    array<int64_t,6> sizes{};
+    size_t index=0;
     for (auto& p:planes) {
-        sizes.push_back(p.out.tellp());
+        sizes[layers[index++]]=p.out.tellp();
         p.out.close();
         info<<p.path<<" first="<<p.first<<" read_through="<<p.last<<" irregular_width="<<p.irregular<<" extra_nonempty="<<p.repeated<<" partial_bytes="<<p.trailing<<" eof="<<p.ended<<endl;
     }

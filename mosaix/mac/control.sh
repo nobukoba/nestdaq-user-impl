@@ -7,16 +7,16 @@ transition() {
   docker exec "$DAQ_NAME" bash -c '
     for i in {1..600}; do
       ready=0
-      for f in /tmp/{MXTFB-0,TFB-0,MosaixReplayer-{0..5}}.log; do
+      for f in /tmp/{MXTFB-0,TFB-0,MosaixReplayer-*}.log; do
         last=$(grep -F "Plugin state : " "$f" | tail -1)
         case "${last##*state : }" in
           ERROR) tail -30 "$f"; exit 1 ;;
           "$1") ready=$((ready+1)) ;;
         esac
       done
-      [[ $ready != 8 ]] || exit 0
+      [[ $ready != "$2" ]] || exit 0
       sleep .2
     done
     echo "Timed out waiting for $1" >&2
-    exit 1' wait-state "$state"
+    exit 1' wait-state "$state" "${#devices[@]}"
 }

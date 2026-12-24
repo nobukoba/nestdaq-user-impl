@@ -23,19 +23,17 @@ else
 fi
 export full
 if [[ $full == 1 ]]; then
-  files=()
-  for i in {0..5}; do
-    file=$(printf '%s/0%d/run%06d.mxcr' "$raw" "$i" "$RUN")
-    if [[ $INPUT == planes ]]; then file="$raw/plane$i.mxcr"; fi
-    [[ -s "$file" ]] || { echo "Missing or empty: $file"; exit 1; }
-    files+=("$(cd "$(dirname "$file")" && pwd -P)/$(basename "$file")")
-  done
+  check_files
   mkdir "$out/input"
-  for i in {0..5}; do touch "$out/input/plane$i.mxcr"; done
+  for i in "${layers[@]}"; do touch "$out/input/plane$i.mxcr"; done
   mkdir -p "$here/build"
   clang++ -std=c++17 -O2 "$here/full.cpp" -o "$here/build/full"
   target=0
 else
+  if [[ $INPUT == files ]]; then
+    check_files
+    args+=(--mxcr "${files[@]}")
+  fi
   python3 -B "$here/raw.py" "$raw" "$out/input" "${args[@]+"${args[@]}"}"
   if [[ $INPUT == sample ]]; then touch "$out/sample"; fi
   target=$(cat "$out/target")
@@ -46,7 +44,7 @@ src="$out/input"
 echo "$full" > "$out/full"
 if [[ $full == 1 ]]; then printf '%s\0' "${files[@]}" > "$out/files"; fi
 bin=$(cd build && pwd -P)
-for i in {0..5}; do test -r "$src/plane$i.mxcr" || { echo "Missing plane$i.mxcr"; exit 1; }; done
+for i in "${layers[@]}"; do test -r "$src/plane$i.mxcr" || { echo "Missing plane$i.mxcr"; exit 1; }; done
 for f in MosaixSTFB MXTFB; do test -x "$bin/$f" || { echo "Missing $bin/$f"; exit 1; }; done
 source ./images.sh
 docker run -d --rm --platform linux/amd64 --name "$name" --label mosaix.session="$session" \

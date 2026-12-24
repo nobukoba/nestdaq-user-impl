@@ -4,12 +4,45 @@
 
 ## A　RAWの場所と再生区間
 
-[共有ドライブのRAW原本](https://drive.google.com/drive/folders/1UexMCA8vgjybeHrdpxYPaiYsXGQ7jaKV) またはダウンロード済みの6ファイルを使います。ローカル再生ではRAWの再取得はありません。初回のDockerイメージとソース取得にはネット接続が必要です。
+[共有ドライブのRAW原本](https://drive.google.com/drive/folders/1UexMCA8vgjybeHrdpxYPaiYsXGQ7jaKV) またはダウンロード済みの5本または6本のファイルを使います。ローカル再生ではRAWの再取得はありません。初回のDockerイメージとソース取得にはネット接続が必要です。
 
 | 手元のファイル | settings.sh の指定 |
 | --- | --- |
 | Downloads/data/00/run000060.mxcr ～ 05/run000060.mxcr | `RAW_DIR="$HOME/Downloads/data"`、`INPUT=run`、`RUN=60` |
 | Downloads/data/plane0.mxcr ～ plane5.mxcr | `RAW_DIR="$HOME/Downloads/data"`、`INPUT=planes`、`RUN` は元のRun番号 |
+
+### 共有ドライブのRun一覧
+
+空でない .mxcr の本数で分類しています。全区間の再生を確認した収集データはRun 58です。
+
+6面（00～05）　Run 56、58、60、80
+
+5面（00～04）　Run 68、70、72、73、74、75、79
+
+Run 75・79 の 05 は0バイトです。Run 50・51・52・57・69 は全ファイルが0バイトです。Run 61・64・65 は .dat です。
+
+- Run 60 の .mxcr　[00](https://drive.google.com/file/d/1OFRb1b0FkHnEJ9TzJXXjjy6zaYUmripq/view?usp=drivesdk) ｜ [01](https://drive.google.com/file/d/1kC2cTkzg7qwODcl6ngcVd5CdE4kAZR1L/view?usp=drivesdk) ｜ [02](https://drive.google.com/file/d/1s2kuCCerT2LZlGuZ4qdhl2OuC8dXZMcr/view?usp=drivesdk) ｜ [03](https://drive.google.com/file/d/1L1qJcXF1gIUkHm6XGsaLK9CZX5MyjPL9/view?usp=drivesdk) ｜ [04](https://drive.google.com/file/d/1bJO6EMYxpuwK1_m8Dn0jmmfLX_364khB/view?usp=drivesdk) ｜ [05](https://drive.google.com/file/d/1gcMYdi80sB2aCx74df6uwql85iwPwYEj/view?usp=drivesdk)
+- [ePICの配布投稿](https://chat.epic-eic.org/main/pl/978nbx97mbnaimqy4gyunb7ruo) の圧縮データ　[00.zip](https://drive.google.com/file/d/1yHJkA4rY0ESH_LJLg5d7x-IBy0Mab5QO/view) ｜ [01.zip](https://drive.google.com/file/d/1cx9p6TIadvWrKSFCNeLwbvpp6nE8t-0D/view) ｜ [02.zip](https://drive.google.com/file/d/1EnUSbYM15FCUX0RRURem1bzRdvGIsF4P/view) ｜ [03.zip](https://drive.google.com/file/d/1Q2na8ZNLwiPQk-UqSCsokwrdGBwAm_n9/view) ｜ [04.zip](https://drive.google.com/file/d/1XafdPNxRjjL605JAs65W2ZmWxR64s8_k/view) ｜ [05.zip](https://drive.google.com/file/d/1oZxitJ-LW7dJDDZbqONIk7BMWDO0OlSz/view)
+
+### 5面または6面をファイルごとに指定する
+
+1. `settings.sh` の RAW_DIR を選びます。Google Drive の場合は下の切り替え手順を参照してください。
+2. `INPUT=files` に変更し、RUN と各面のファイル名を合わせます。次は Run 68 の5面の例です。各行に別々の絶対パスも書けます。
+3. 使わない面だけ `""` にします。例えば L2 がないときは `MXCR2=""` とし、L3～L5 は元の番号のままにします。6面の場合はすべてにパスを書きます。
+4. 保存して `./check.sh` で面番号とファイル名を確認します。設定を変えたら EICrecon から起動し直します。
+
+```bash
+INPUT=files
+RUN=68
+MXCR0="$RAW_DIR/00/run000068.mxcr"
+MXCR1="$RAW_DIR/01/run000068.mxcr"
+MXCR2="$RAW_DIR/02/run000068.mxcr"
+MXCR3="$RAW_DIR/03/run000068.mxcr"
+MXCR4="$RAW_DIR/04/run000068.mxcr"
+MXCR5=""
+```
+
+`INPUT=run` は RUN から6本の名前を自動生成します。MXCR0～MXCR5 の指定は `INPUT=files` のときだけ有効です。入力は同じRunの非圧縮ファイルを指定してください。
 
 ### Google Drive に切り替える手順
 
@@ -17,17 +50,17 @@
 2. 端末Aで `cd ~/mosaix-replay/mosaix/mac`、続いて `open -e settings.sh` を実行します。
 3. 既定の行を `# RAW_DIR="$HOME/mosaix/data"` にし、Google Drive 用の `RAW_DIR=` 行の先頭の `# ` を外します。実際の同期先に合わせてパスを直します。
 4. `RUN` を選び、`INPUT=run`、`START=""`、`FRAMES=""` にして保存します。
-5. `./check.sh` で6面のパスと `CHECK OK` を確認し、端末BでEICreconを起動します。
+5. `./check.sh` で各面のパスと `CHECK OK` を確認し、端末BでEICreconを起動します。
 
 ダウンロード済みのRAWや外付けSSDも、手順3で有効にする行を変更します。
 
 ### 全区間の扱い
 
-指定したRunの6面を同時に読み、最後に始まった面の最初のTRIGGERから、最初に終わった面の最終TRIGGERまでを再生します。範囲は `range.txt` の opening（含まない）から closing（含む）までです。前後の片面だけのデータや未完のTFは補いません。全区間モードは記録された窓数（1～255）を使います。末尾の不完全なレコードは partial_bytes に記録して除き、途中のTRIGGER欠損はエラーで停止します。
+指定したRunの選択した5面または6面を同時に読み、最後に始まった面の最初のTRIGGERから、最初に終わった面の最終TRIGGERまでを再生します。範囲は `range.txt` の opening（含まない）から closing（含む）までです。前後の片面だけのデータや未完のTFは補いません。全区間モードは記録された窓数（1～255）を使います。末尾の不完全なレコードは partial_bytes に記録して除き、途中のTRIGGER欠損はエラーで停止します。
 
 - `RAW_DIR` は 00～05 の親です。既定は `$HOME/mosaix/data`。Google Drive for desktop の場合は `$HOME/Google Drive/Shared drives/SPADI Alliance/WG7/RawDataExample/KEK_PF_AR_MAPS_202612/daid-mini-01_home_spadi_kobayash/data` を使います。RAW_DIR は1行だけ有効にします。
 - Drive はストリーミング設定で使用できます。Macの同期先が異なる場合は RAW_DIR に Finder で確認した data フォルダーを指定します。元の .mxcr は読み取りのみです。Run 60は6面で約24.6 GBです。Driveキャッシュに加え、並べ直した入力と解析結果の空き容量を用意してください。
-- 6面の入力を少しずつ読み、32 TFの範囲で遅着を整理します。全区間モードでは同じ窓・タイルの非空パケットをすべて残します。空パケットは重複を除きます。通信待ちで一時的にファイル末尾に達しても、完了通知と最終バイト数を確認するまで待ちます。
+- 各面の入力を少しずつ読み、32 TFの範囲で遅着を整理します。全区間モードでは同じ窓・タイルの非空パケットをすべて残します。空パケットは重複を除きます。通信待ちで一時的にファイル末尾に達しても、完了通知と最終バイト数を確認するまで待ちます。
 - INPUT=sample の確認用データの期待値は 9,500 TF、499,817ヒットです。収集Runの件数は実データで決まります。
 
 ```bash
@@ -49,9 +82,9 @@ FRAMES=""
 
 ### START・FRAMESで区間を指定するとき
 
-RUNは先頭のゼロを除いて指定します。例えば別のRunで `RUN=85 START=25000 FRAMES=100` を設定する場合、全6入力のTRIGGER 25000～25101を事前に確認してください。値は例です。1 TFは12窓、1窓は50 µsです。末尾の次の境界まで読み、前後に届いたDATAを窓とタイルで整理します。空レコードのみ重複を除き、非空同士が衝突したら停止します。欠損を補間しません。全Runへの適用は保証しません。
+RUNは先頭のゼロを除いて指定します。例えば別のRunで `RUN=85 START=25000 FRAMES=100` を設定する場合、選んだ全入力のTRIGGER 25000～25101を事前に確認してください。値は例です。1 TFは12窓、1窓は50 µsです。末尾の次の境界まで読み、前後に届いたDATAを窓とタイルで整理します。空レコードのみ重複を除き、非空同士が衝突したら停止します。欠損を補間しません。全Runへの適用は保証しません。
 
-[再生04の切り出しコード](../kek-daq/tools/prepare-run60.cpp)を基にしています。Mac版はファイルを直接6台のMosaixSTFBに渡し、標準TFB → MXTFB → EICreconに送ります。実機用のTCP Samplerとnc6.shは使いません。
+[再生04の切り出しコード](../kek-daq/tools/prepare-run60.cpp)を基にしています。Mac版はファイルを直接5台または6台のMosaixSTFBに渡し、標準TFB → MXTFB → EICreconに送ります。実機用のTCP Samplerとnc6.shは使いません。
 
 ### 6番目の入力
 

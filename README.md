@@ -14,13 +14,13 @@ cd ~/mosaix-replay/mosaix/mac
 open -e settings.sh
 ```
 
-[settings.sh](mosaix/mac/settings.sh) の `RUN` を指定して保存します。RAWデータの読み込み先を変更する場合は、[APPENDIX A](mosaix/mac/APPENDIX.md)を参照してください。
+[settings.sh](mosaix/mac/settings.sh) の `RUN` を指定して保存します。5面で再生する場合や、各 .mxcr または読み込み先を指定する場合は、[APPENDIX A](mosaix/mac/APPENDIX.md)を参照してください。
 
 ```bash
 ./check.sh
 ```
 
-6面分のパスと CHECK OK を確認します。
+5面または6面の番号とパスと CHECK OK を確認します。
 
 ## 2　端末BでEICreconを起動する
 
@@ -57,15 +57,15 @@ DAQ操作画面　<http://127.0.0.1:18083/>
 ./run-replay.sh
 ```
 
-READY が出たら、DAQ操作画面の Services と Instances を両方 all にします。Replayer 6台、TFB 1台、MXTFB 1台がすべて Idle になるまで待ちます。
+READY が出たら、DAQ操作画面の Services と Instances を両方 all にします。5面なら計7台、6面なら計8台（各面のReplayerとTFB、MXTFB）がすべて Idle になるまで待ちます。
 
 ## 5　DAQ操作画面で再生する
 
-① INIT DEVICE を押し、全8台が D-R（Device Ready）になるまで待ちます。
+① INIT DEVICE を押し、全台が D-R（Device Ready）になるまで待ちます。
 
-② INIT TASK を押し、全8台が Rdy（Ready）になるまで待ちます。
+② INIT TASK を押し、全台が Rdy（Ready）になるまで待ちます。
 
-③ RUN を1回押し、EICrecon Webモニターで6面のヒット分布が更新されることを確認します。
+③ RUN を1回押し、EICrecon Webモニターで選んだ面のヒット分布が更新されることを確認します。
 
 ## 6　全区間の受信を確認して終了する
 
