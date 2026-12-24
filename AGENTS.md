@@ -6,7 +6,7 @@
 
 1. リポジトリ直下の `README.md`、`mosaix/mac/APPENDIX.md`、`mosaix/mac/settings.sh` を順に読む。実際のブランチと `git status --short` を確認し、ユーザーの設定を残す。
 2. Run番号、入力形式、有効な面番号、全区間か部分区間か、EICreconの版を確認する。明示されていない設定は現在の値を使い、実行結果とともに報告する。
-3. Mac上の2つの端末で同じ `mosaix/mac/` に移動する。Mac側の追加環境はDocker DesktopとGitだけ。SPADIとEICreconは別コンテナで動かす。設定の手動編集は `./edit.sh`（SPADI内のEmacs）。`docker info` と `./check.sh` で確認する。空き容量、通信量、ポートの衝突に注意する。他のセッションを停止しない。
+3. Mac上の2つの端末で同じ `mosaix/mac/` に移動する。Mac側の追加環境はDocker DesktopとGitだけ。SPADIとEICreconは別コンテナで動かす。手動編集はMacで `./prepare.sh`、SPADI内で `emacs -nw settings.sh` の順に実行し、保存してEmacsを閉じたら `exit` でMacに戻る。`docker info` と `./check.sh` で確認する。空き容量、通信量、ポートの衝突に注意する。他のセッションを停止しない。
 
 ## 入力を選ぶ
 

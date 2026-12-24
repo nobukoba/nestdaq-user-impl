@@ -14,12 +14,29 @@ git clone -b feature/mosaix-mac-replay --single-branch https://github.com/nobuko
 
 ```bash
 cd ~/mosaix-replay/mosaix/mac
-./edit.sh
 ```
 
-SPADIコンテナのEmacsで [settings.sh](mosaix/mac/settings.sh) が開きます。初回はイメージの準備に時間がかかります。短い試験は `RUN=86`（約17 MB）、デフォルトは `RUN=60`（約3.56 GB）です。**Ctrl+X → Ctrl+S** で保存し、**Ctrl+X → Ctrl+C** で終了します。設定を変えない場合は `./edit.sh` を省略できます。
+設定を変える場合はMacの端末AからSPADIに入ります。初回はイメージの準備に時間がかかります。
 
-入力先の変更と5面の指定は [APPENDIX A](mosaix/mac/APPENDIX.md) を参照してください。
+```bash
+./prepare.sh
+```
+
+SPADIのシェルで次を入力します。
+
+```bash
+emacs -nw settings.sh
+```
+
+[settings.sh](mosaix/mac/settings.sh) の `RUN` を編集します。短い試験は `RUN=86`（約17 MB）、デフォルトは `RUN=60`（約3.56 GB）です。**Ctrl+X → Ctrl+S** で保存し、**Ctrl+X → Ctrl+C** でEmacsを終了します。
+
+SPADIのシェルで次を入力してMacに戻ります。
+
+```bash
+exit
+```
+
+Macの端末Aで設定を確認します。入力先の変更と5面の指定は [APPENDIX A](mosaix/mac/APPENDIX.md) を参照してください。
 
 ```bash
 ./check.sh

@@ -8,13 +8,13 @@
 
 既定は INPUT=drive、RUN=60、EIC=kumaoka です。ZIP0～ZIP5 は1面につき1本です。Google Drive for desktop やZIPの事前保存は不要です。
 
-① MacでDocker Desktopを起動し、端末Aで `./edit.sh` を実行します。SPADIコンテナ内のEmacsで設定を編集できます。
+① MacでDocker Desktopを起動し、端末Aで `./prepare.sh` を実行します。SPADI内で `emacs -nw settings.sh` を実行します。
 
 ② settings.sh の RUN を選びます。短い試験は RUN=86（約17 MB）、既定の RUN=60 は約3.56 GBです。全区間は START と FRAMES を空欄にします。
 
 ③ 6面ならURLをすべて残します。5面なら使わない面だけ空欄にします。例として Run 68 は RUN=68、ZIP5="" とし、ZIP0～ZIP4 を残します。
 
-④ ./check.sh で面番号、ZIP内のファイル名、圧縮サイズと CHECK OK を確認します。索引の確認だけでは再生の成功までは分かりません。
+④ 保存してEmacsを閉じ、`exit` でMacに戻ります。`./check.sh` で面番号、ZIP内のファイル名、圧縮サイズと CHECK OK を確認します。索引の確認だけでは再生の成功までは分かりません。
 
 ⑤ 本文の手順2から進めます。全区間は ./run-replay.sh を起動するとデータ取得が始まります。STOP は TF received が出てから押します。
 
@@ -55,7 +55,7 @@ Run 75・79 の 05 は0バイトです。Run 50・51・52・57・69 は全ファ
 1. `settings.sh` の RAW_DIR を選びます。Google Drive の場合は下の切り替え手順を参照してください。
 2. `INPUT=files` に変更し、RUN と各面のファイル名を合わせます。次は Run 68 の5面の例です。各行に別々の絶対パスも書けます。
 3. 使わない面だけ `""` にします。例えば L2 がないときは `MXCR2=""` とし、L3～L5 は元の番号のままにします。6面の場合はすべてにパスを書きます。
-4. 保存して `./check.sh` で面番号とファイル名を確認します。設定を変えたら EICrecon から起動し直します。
+4. 保存してEmacsを終了し、`exit` でMacに戻ります。`./check.sh` で面番号とファイル名を確認します。設定を変えたら EICrecon から起動し直します。
 
 ```bash
 INPUT=files
@@ -73,9 +73,9 @@ MXCR5=""
 ### Google Drive for desktop の展開済みRAWに切り替える手順
 
 1. Finder で共有ドライブを開き、data の中に 00～05 があることを確認します。
-2. 端末Aで `cd ~/mosaix-replay/mosaix/mac`、続いて `./edit.sh` を実行します。
+2. 端末Aで `cd ~/mosaix-replay/mosaix/mac`、続いて `./prepare.sh` を実行します。SPADI内で `emacs -nw settings.sh` を実行します。
 3. 既定の行を `# RAW_DIR="$HOME/mosaix/data"` にし、Google Drive 用の `RAW_DIR=` 行の先頭の `# ` を外します。実際の同期先に合わせてパスを直します。
-4. `RUN` を選び、`INPUT=run`、`START=""`、`FRAMES=""` にして保存します。
+4. `RUN` を選び、`INPUT=run`、`START=""`、`FRAMES=""` にして保存します。Emacsを終了し、`exit` でMacに戻ります。
 5. `./check.sh` で各面のパスと `CHECK OK` を確認し、端末BでEICreconを起動します。
 
 ダウンロード済みのRAWや外付けSSDも、手順3で有効にする行を変更します。
@@ -153,13 +153,15 @@ Macで追加するのはDocker DesktopとGitだけです。Macの標準シェル
 
 ### 設定をEmacsで編集する
 
-1. 端末Aで `./edit.sh` を実行します。再生前に一時起動するSPADIコンテナで `emacs -nw` が開きます。
-2. `RUN` などを編集し、Ctrl+X → Ctrl+S で保存します。Mac側の `settings.sh` に反映されます。
-3. Ctrl+X → Ctrl+C で終了し、`./check.sh` を実行します。設定を変えたときは端末Bも起動し直します。
+1. Macの端末Aで `./prepare.sh` を実行します。
+2. SPADIのシェルで `emacs -nw settings.sh` を実行します。
+3. `RUN` などを編集し、Ctrl+X → Ctrl+S で保存します。Mac側の `settings.sh` に反映されます。
+4. Ctrl+X → Ctrl+C でEmacsを閉じ、`exit` でMacに戻ります。
+5. Macの端末Aで `./check.sh` を実行します。設定を変えたときは端末Bも起動し直します。
 
 ### 初回の準備
 
-最初の `./edit.sh` または `./check.sh` が [SPADI Allianceの公式SIF](https://github.com/spadi-alliance/spadi-container/releases/tag/build-20260930-1233utc-36715523239)（約450 MB）を取得します。[prepare-spadi.sh](prepare-spadi.sh) は一時コンテナでSHA-256を照合してDockerに取り込み、[spadi.Dockerfile](spadi.Dockerfile) でEmacsとzstdを追加します。初回はGitHub、Docker Hub、Alpine・AlmaLinuxのパッケージ配布先へのネット接続が必要です。
+最初の `./prepare.sh` または `./check.sh` が [SPADI Allianceの公式SIF](https://github.com/spadi-alliance/spadi-container/releases/tag/build-20260930-1233utc-36715523239)（約450 MB）を取得します。[prepare-spadi.sh](prepare-spadi.sh) は一時コンテナでSHA-256を照合してDockerに取り込み、[spadi.Dockerfile](spadi.Dockerfile) でEmacsとzstdを追加します。初回はGitHub、Docker Hub、Alpine・AlmaLinuxのパッケージ配布先へのネット接続が必要です。
 
 SPADIは `mosaix-local/spadi-replay`、EICreconは [images.sh](images.sh) に固定した `eicweb/eic_xl` を使います。コンパイル、事前確認、設定編集の一時コンテナは処理後に終了します。
 
