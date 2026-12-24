@@ -23,18 +23,23 @@ else
 fi
 export full
 if [[ $full == 1 ]]; then
-  check_files
+  if [[ $INPUT != drive ]]; then check_files; fi
   mkdir "$out/input"
   for i in "${layers[@]}"; do touch "$out/input/plane$i.mxcr"; done
   mkdir -p "$here/build"
   clang++ -std=c++17 -O2 "$here/full.cpp" -o "$here/build/full"
   target=0
 else
-  if [[ $INPUT == files ]]; then
-    check_files
-    args+=(--mxcr "${files[@]}")
+  if [[ $INPUT == drive ]]; then
+    mkdir "$out/input"
+    drive_input --out "$out"
+  else
+    if [[ $INPUT == files ]]; then
+      check_files
+      args+=(--mxcr "${files[@]}")
+    fi
+    python3 -B "$here/raw.py" "$raw" "$out/input" "${args[@]+"${args[@]}"}"
   fi
-  python3 -B "$here/raw.py" "$raw" "$out/input" "${args[@]+"${args[@]}"}"
   if [[ $INPUT == sample ]]; then touch "$out/sample"; fi
   target=$(cat "$out/target")
 fi

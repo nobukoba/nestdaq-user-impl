@@ -53,8 +53,29 @@ echo "DAQ Controller  http://127.0.0.1:18083/"
 echo "EICrecon Web Monitor     http://127.0.0.1:8081/"
 if [[ $full == 1 ]]; then
   echo "Run $RUN: streaming all common TF"
-  build/full "$out" "${files[@]}" &
+  if [[ $INPUT == drive ]]; then
+    python3 -B drive.py "$RUN" "${files[@]}" --out "$out" &
+  else
+    build/full "$out" "${files[@]}" &
+  fi
   producer=$!
+  # Open the bind-mounted inputs only after the first aligned data is visible.
+  if [[ $INPUT == drive ]]; then
+    echo "Waiting for the first aligned frames from Drive"
+    while kill -0 "$producer" 2>/dev/null; do
+      ready=1
+      for i in "${layers[@]}"; do
+        if [[ ! -s "$out/input/plane$i.mxcr" ]]; then ready=0; fi
+      done
+      if [[ $ready == 1 ]]; then break; fi
+      sleep 1
+    done
+    if ! kill -0 "$producer" 2>/dev/null; then
+      wait "$producer"
+      producer=''
+      target=$(cat "$out/target")
+    fi
+  fi
 fi
 if [[ ${AUTO:-0} == 1 ]]; then
   transition CONNECT "DEVICE READY"

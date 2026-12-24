@@ -5,8 +5,8 @@ cd "$here"
 source ./settings.sh
 case "$INPUT" in
   sample) RUN=1 ;;
-  run|planes|files) [[ "$RUN" =~ ^[1-9][0-9]{0,5}$ ]] || { echo "settings.sh: use RUN=60 without leading zeros"; exit 2; } ;;
-  *) echo 'settings.sh: INPUT=run, files, sample or planes' >&2; exit 2 ;;
+  drive|run|planes|files) [[ "$RUN" =~ ^[1-9][0-9]{0,5}$ ]] || { echo "settings.sh: use RUN=60 without leading zeros"; exit 2; } ;;
+  *) echo 'settings.sh: INPUT=drive, run, files, sample or planes' >&2; exit 2 ;;
 esac
 source ./inputs.sh
 root=${WORK_DIR:-$here/work}
