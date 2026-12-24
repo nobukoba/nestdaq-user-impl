@@ -20,7 +20,7 @@ open -e settings.sh
 ./check.sh
 ```
 
-5面または6面の番号とパスと CHECK OK を確認します。
+5面または6面の番号、パス、CHECK OK を確認します。
 
 ## 2　端末BでEICreconを起動する
 
@@ -35,7 +35,9 @@ EICrecon READY とRun番号を確認し、次のURLを開きます。端末Bは�
 
 EICrecon Webモニター　<http://127.0.0.1:8081/>
 
-## 3　端末AでDockerとDAQを準備する
+## 3　端末AでSPADI Alliance版のNestDAQを起動する
+
+初回は [SPADI Alliance](https://github.com/spadi-alliance/spadi-container) の `spadi-devel-daq` を自動取得し、Dockerに取り込みます。
 
 ```bash
 ./container.sh

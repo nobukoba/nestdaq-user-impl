@@ -115,3 +115,22 @@ EIC=kek
 `RUN=58` と Google Drive 用の RAW_DIR を設定し、共有ドライブの非圧縮MXCRを読み、標準の監視プラグインで開始境界163376から終了境界221309までを確認しました。期待値は 57,933 TF、3,958,974 ヒット、EOS 57,933 です。面02の末尾6バイトと面03の末尾18バイトは未完のため除外しました。これらの数値はRun 58専用です。
 
 手動操作を省く場合は手順4で `AUTO=1 ./run-replay.sh` とします。端末Aで再生が終了しても端末Bで Enter を押すまでWebモニターを閲覧できます。EICreconは1回のEOSで受信を終えるので、次のRunでは端末Aから再起動します。
+
+## E　Mac版のDocker環境
+
+| 用途 | 使用するイメージ |
+| --- | --- |
+| NestDAQ・Replayerのビルドと実行 | [SPADI Alliance の spadi-devel-daq](https://github.com/spadi-alliance/spadi-container/releases/tag/build-20260930-1233utc-36715523239)（20260930-1233utc、linux/amd64） |
+| EICrecon・FlatBuffers生成・nlohmann/jsonヘッダー | `eicweb/eic_xl`（[images.sh](images.sh) の固定ダイジェスト） |
+
+Mac版では、GitHub Container Registry へのログインなしで利用できるよう、SPADI Alliance が GitHub Releases で配布する SIF を使います。初回の `./container.sh` で [prepare-spadi.sh](prepare-spadi.sh) が公式リリースの SIF（約450 MB）をダウンロードし、SHA-256 を照合します。Alpine の一時コンテナでファイルシステムを展開し、Docker に `mosaix-local/spadi-devel-daq:0602b3822bcc` として取り込みます。Mac に Apptainer をインストールする必要はありません。初回は GitHub Releases、Docker Hub、Alpine のパッケージ配布先へのアクセスが必要です。
+
+2回目以降はローカルイメージを再利用します。ビルド先は `build/daq-0602b3822bcc` です。実行中のイメージ名は別のMac端末から確認できます。
+
+```bash
+docker inspect --format '{{.Config.Image}}' mosaix-mac-daq
+```
+
+### このイメージでの再生試験
+
+Mac／Dockerでの確認結果　熊岡さん版EICreconを使い、5面のローカルサンプル（L2を除外）は9,501 TF・429,108ヒット、6面の共有ドライブのRun 58は57,933 TF・3,958,974ヒットで完走しました。 どちらも `AUTO=1 ./run-replay.sh` で操作し、DAQ操作画面とEICrecon WebモニターのHTTP応答、EOS、最終スナップショットを確認しました。
