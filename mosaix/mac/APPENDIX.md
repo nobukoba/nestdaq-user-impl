@@ -4,7 +4,7 @@
 
 ## A　RAWの場所と再生区間
 
-### 配布ZIPから直接再生する（既定）
+### 配布ZIPから直接再生する（デフォルトの動作）
 
 既定は INPUT=drive、RUN=60、EIC=kumaoka です。ZIP0～ZIP5 は1面につき1本です。Google Drive for desktop やZIPの事前保存は不要です。
 
