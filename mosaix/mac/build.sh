@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build in the same SPADI image used by start-web.sh.
+# Build in the same SPADI image used by container.sh.
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p build

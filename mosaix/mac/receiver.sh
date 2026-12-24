@@ -14,7 +14,7 @@ exec eicrecon \
       -Ptelescope_zmq_source:run_id="mosaix-run-${run_number}" \
       -Ptelescope_zmq_source:run_number="$run_number" \
       -Ptelescope_zmq_source:integration_window_ps=50000000 \
-      -Ptelescope_zmq_source:advertised_endpoint=tcp://127.0.0.1:5569 \
+      -Ptelescope_zmq_source:advertised_endpoint=tcp://receiver:5569 \
       -Ptelescope_zmq_source:ready_file="$r/receiver/ready.json" \
       -Ptelescope_zmq_source:progress_file="$r/receiver/progress.json" \
       -Ptelescope_zmq_source:eos_file="$r/receiver/eos.json" \
@@ -26,4 +26,4 @@ exec eicrecon \
       -PMosaixMonitoring:snapshotIntervalSeconds=1 \
       -PMosaixMonitoring:snapshotDirectory="$r/snapshots" \
       -PMosaixMonitoring:snapshotRetentionSeconds=60 \
-      "mosaix-mxtf-ack:tcp://127.0.0.1:5569"
+      "mosaix-mxtf-ack:tcp://0.0.0.0:5569"

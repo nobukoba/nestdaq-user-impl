@@ -1,39 +1,82 @@
-# MOSAIX｜指定Runを最初から最後まで再生する
+# MOSAIX｜MacでRAWを再生し、EICreconで監視する
 
-**実行環境　Mac（macOS）＋ Docker Desktop**（linux/amd64）。Git、Python 3.9以上、curl、Xcode Command Line Tools（clang++）を使います。
+環境　Mac（macOS）＋ Docker Desktop
 
-## 1　初回の準備
+端末AはNestDAQとReplayer、端末BはEICreconです。コマンドは1行ずつ実行します。
 
-Docker Desktopを起動して実行します。2回目からは cd だけです。
+## 1　端末Aで準備する
+
+Docker Desktopを起動します。Git、Python 3.9以上、Xcode Command Line Toolsが必要です。初回だけ次のコマンドで取得します。
 
 ```bash
 git clone -b feature/mosaix-mac-replay --single-branch https://github.com/nobukoba/nestdaq-user-impl.git ~/mosaix-replay
-cd ~/mosaix-replay
+cd ~/mosaix-replay/mosaix/mac
+open -e settings.sh
 ```
 
-## 2　データを選んで1行だけ実行
+[settings.sh](mosaix/mac/settings.sh) の `RUN=60` と `RAW_DIR="$HOME/mosaix/data"` を手元のRun番号と保存先に書き換えて保存します。全区間なら START と FRAMES は空欄のままにします。
 
-60を再生したいRun番号に置き換えます。各スクリプトの冒頭に保存先とRun番号を直接書くこともできます。
+```bash
+./check.sh
+```
 
-| 入力 | コマンド |
-|---|---|
-| Mac内の `~/mosaix/data/00/run000060.mxcr` ～ `05/run000060.mxcr` | `RUN=60 bash mosaix/mac/local.sh` |
-| Google Drive for desktop の共有ドライブ | `RUN=60 bash mosaix/mac/drive.sh` |
-| 12月17日の確認用RAWを自動取得 | `bash mosaix/mac/replay.sh` |
+6面分のパスと CHECK OK を確認します。[RAWの配置とGoogle Driveの設定](mosaix/mac/APPENDIX.md)を参照してください。
 
-RAW原本は共有ドライブの `SPADI Alliance/WG7/RawDataExample/KEK_PF_AR_MAPS_202612/daid-mini-01_home_spadi_kobayash/data` にあります。Drive版はこのフォルダーを読みながら再生します。6面すべてにデータがあるRunを選んでください。
+## 2　端末BでEICreconを起動する
 
-## 3　READY が出たら2画面を開く
+新しい端末を開き、次の2行を実行します。
 
-- DAQ操作画面　<http://127.0.0.1:18083/>
-- Webモニター　<http://127.0.0.1:8081/>
+```bash
+cd ~/mosaix-replay/mosaix/mac
+./eic.sh
+```
 
-Services と Instances を all にし、全8台が Idle になったら操作します。
+EICrecon READY とRun番号を確認し、次のURLを開きます。端末Bは開いたままにします。
 
-1. **INIT DEVICE** → 全台 D-R → **INIT TASK** → 全台 Rdy → **RUN**
-2. 端末に **TF received** と出たら **STOP** → **PASS** を確認
-3. **RESET TASK** → 全台 D-R → **RESET DEVICE** → 全台 Idle → **END PROCESS** → 端末で Enter
+EICrecon Webモニター　<http://127.0.0.1:8081/>
+
+## 3　端末AでDockerとDAQを準備する
+
+```bash
+./container.sh
+```
+
+PONG と Docker READY が出たら、同じMacの端末Aで次を実行します。
+
+```bash
+./init.sh
+```
+
+DAQ操作画面　<http://127.0.0.1:18083/>
+
+上のURLを開きます。機器の一覧はまだ空で構いません。
+
+## 4　端末AでReplayerを起動する
+
+```bash
+./run-replay.sh
+```
+
+READY が出たら、DAQ操作画面の Services と Instances を両方 all にします。Replayer 6台、TFB 1台、MXTFB 1台がすべて Idle になるまで待ちます。
+
+## 5　DAQ操作画面で再生する
+
+① INIT DEVICE を押し、全8台が D-R（Device Ready）になるまで待ちます。
+
+② INIT TASK を押し、全8台が Rdy（Ready）になるまで待ちます。
+
+③ RUN を1回押し、EICrecon Webモニターで6面のヒット分布が更新されることを確認します。
+
+## 6　全区間の受信を確認して終了する
+
+① 端末Aに TF received と出たら、DAQ操作画面で STOP を1回押します。
+
+② 端末Aに PASS とTF数、ヒット数が表示されるまで待ちます。
+
+③ RESET TASK → 全台 D-R → RESET DEVICE → 全台 Idle → END PROCESS の順に操作します。
+
+④ 端末Aで Enter を押します。EICrecon Webモニターを見終えたら端末Bでも Enter を押します。次のRunは手順1の設定変更から始めます。
 
 ## APPENDIX
 
-[保存場所・区間指定・EICreconの切り替え](mosaix/mac/APPENDIX.md) ｜ [DAQ PCでの運用](mosaix/kek-daq/README.md) ｜ [NestDAQの従来のビルド](README.nestdaq.md)
+[RAWの配置・区間指定・EICreconの切り替え](mosaix/mac/APPENDIX.md) ｜ [DAQ PCでの運用](mosaix/kek-daq/README.md) ｜ [NestDAQの従来のビルド](README.nestdaq.md)
