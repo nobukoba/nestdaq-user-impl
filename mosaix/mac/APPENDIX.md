@@ -11,9 +11,21 @@
 | Downloads/data/00/run000060.mxcr ～ 05/run000060.mxcr | `RAW_DIR="$HOME/Downloads/data"`、`INPUT=run`、`RUN=60` |
 | Downloads/data/plane0.mxcr ～ plane5.mxcr | `RAW_DIR="$HOME/Downloads/data"`、`INPUT=planes`、`RUN` は元のRun番号 |
 
+### Google Drive に切り替える手順
+
+1. Finder で共有ドライブを開き、data の中に 00～05 があることを確認します。
+2. 端末Aで `cd ~/mosaix-replay/mosaix/mac`、続いて `open -e settings.sh` を実行します。
+3. 既定の行を `# RAW_DIR="$HOME/mosaix/data"` にし、Google Drive 用の `RAW_DIR=` 行の先頭の `# ` を外します。実際の同期先に合わせてパスを直します。
+4. `RUN` を選び、`INPUT=run`、`START=""`、`FRAMES=""` にして保存します。
+5. `./check.sh` で6面のパスと `CHECK OK` を確認し、端末BでEICreconを起動します。
+
+ダウンロード済みのRAWや外付けSSDも、手順3で有効にする行を変更します。
+
+### 全区間の扱い
+
 指定したRunの6面を同時に読み、最後に始まった面の最初のTRIGGERから、最初に終わった面の最終TRIGGERまでを再生します。範囲は `range.txt` の opening（含まない）から closing（含む）までです。前後の片面だけのデータや未完のTFは補いません。全区間モードは記録された窓数（1～255）を使います。末尾の不完全なレコードは partial_bytes に記録して除き、途中のTRIGGER欠損はエラーで停止します。
 
-- `RAW_DIR` は 00～05 の親です。既定は `$HOME/mosaix/data`。Google Drive for desktop の場合は `$HOME/Google Drive/Shared drives/SPADI Alliance/WG7/RawDataExample/KEK_PF_AR_MAPS_202612/daid-mini-01_home_spadi_kobayash/data` を使います。複数の RAW_DIR 行がある場合は最後の指定が有効です。
+- `RAW_DIR` は 00～05 の親です。既定は `$HOME/mosaix/data`。Google Drive for desktop の場合は `$HOME/Google Drive/Shared drives/SPADI Alliance/WG7/RawDataExample/KEK_PF_AR_MAPS_202612/daid-mini-01_home_spadi_kobayash/data` を使います。RAW_DIR は1行だけ有効にします。
 - Drive はストリーミング設定で使用できます。Macの同期先が異なる場合は RAW_DIR に Finder で確認した data フォルダーを指定します。元の .mxcr は読み取りのみです。Run 60は6面で約24.6 GBです。Driveキャッシュに加え、並べ直した入力と解析結果の空き容量を用意してください。
 - 6面の入力を少しずつ読み、32 TFの範囲で遅着を整理します。全区間モードでは同じ窓・タイルの非空パケットをすべて残します。空パケットは重複を除きます。通信待ちで一時的にファイル末尾に達しても、完了通知と最終バイト数を確認するまで待ちます。
 - INPUT=sample の確認用データの期待値は 9,500 TF、499,817ヒットです。収集Runの件数は実データで決まります。
